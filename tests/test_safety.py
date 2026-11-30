@@ -675,7 +675,7 @@ class SafetyTests(unittest.TestCase):
             '<th width="76" nowrap align="center">누적 수익률</th>', safeguards
         )
         self.assertIn(
-            '<th width="76" nowrap align="center">전략 수익률 (TWR)</th>', safeguards
+            '<th width="76" nowrap align="center">⭐ 전략 수익률 (TWR)</th>', safeguards
         )
         self.assertIn('src="svg/cumulative-return-v5-p1_59.svg"', safeguards)
         self.assertIn('src="svg/twr-return-v5-p1_83.svg"', safeguards)
