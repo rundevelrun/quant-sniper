@@ -466,8 +466,17 @@ class KiwoomRestAPI:
         req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"),
                                      headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=10) as response:
-                data = json.loads(response.read().decode("utf-8"))
+            # 키움 게이트웨이의 일시 502/503/504·429는 잠시 쉬고 두 번까지 다시 묻는다(조회 전용이라 재시도 안전).
+            for attempt in range(3):
+                try:
+                    with urllib.request.urlopen(req, timeout=10) as response:
+                        data = json.loads(response.read().decode("utf-8"))
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code in (429, 502, 503, 504) and attempt < 2:
+                        time.sleep(1.0 + attempt)
+                        continue
+                    raise
             if data.get("return_code") != 0:
                 return {"ok": False, "error": data.get("return_msg", "잔고 조회 실패")}
             positions = {}

@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+import json
 import unittest
 from unittest import mock
 import datetime
@@ -1622,6 +1623,37 @@ class SafetyTests(unittest.TestCase):
         plan = plan_core_rebalance(1_000_000, prices, held)
         self.assertEqual(plan[0][:4], ("sell", "161510", "PLUS 고배당주", 1))
         self.assertIsNone(plan_core_rebalance(1_000_000, dict.fromkeys(CORE_TARGETS, 10_000), held))
+
+
+    def test_account_snapshot_retries_gateway_errors(self):
+        import io
+        import threading
+        import urllib.error
+        import kiwoom_api
+        api = kiwoom_api.KiwoomRestAPI.__new__(kiwoom_api.KiwoomRestAPI)
+        api.base_url, api.token, api.token_expiry = "https://x", "T", 9e18
+        api._token_lock = threading.Lock()
+        api.get_cash_balance = lambda *a, **k: 1000.0
+        body = json.dumps({"return_code": 0, "acnt_evlt_remn_indv_tot": [], "prsm_dpst_aset_amt": "5000"}).encode()
+        calls = []
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake(req, timeout=10):
+            calls.append(1)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError("u", 502, "Bad Gateway", {}, None)
+            return Resp(body)
+
+        with mock.patch("urllib.request.urlopen", fake), mock.patch("time.sleep"):
+            snap = api.get_account_snapshot()
+        self.assertTrue(snap["ok"])
+        self.assertEqual(len(calls), 2)
 
 
 if __name__ == "__main__":
