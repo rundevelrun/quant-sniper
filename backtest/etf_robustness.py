@@ -32,7 +32,7 @@ def prepare(start="2017-01-02"):
 
 
 def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
-             margin=0.02, stop=0.05, alloc=0.5, assets=None, size_fn=None, cash_rate=0.0):
+             margin=0.02, stop=0.05, alloc=0.5, assets=None, size_fn=None, cash_rate=0.0, log=None, cooldown=0):
     """size_fn(code, i)가 주어지면 종목별 투입 비율(0~1)을 그 값으로 쓴다. cash_rate: 미투입 현금 연이율."""
     assets = assets or list(arr)
     need = max(ma + slope, long + 1)
@@ -40,6 +40,8 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
     # 결측을 건너뛴 확정 종가 배열 인덱스
     valid_idx = {c: np.flatnonzero(~np.isnan(closes[c])) for c in assets}
     equity, held, entry, shares_value = 1.0, None, 0.0, 0.0
+    entry_i = 0
+    blocked = {}  # 손절된 종목 → 재진입 가능 인덱스
     cash = 1.0
     units = 0.0
     cost_basis = 0.0
@@ -60,7 +62,7 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
             sc = 0.4 * (last / cl[-short - 1] - 1) + 0.6 * (last / cl[-long - 1] - 1)
             scores[c] = sc
             elig[c] = last > ma_now * (1 + band) and ma_now > ma_prev and sc > 0
-        cands = [(scores[c], c) for c in assets if elig.get(c)]
+        cands = [(scores[c], c) for c in assets if elig.get(c) and blocked.get(c, -1) <= i]
         target = max(cands)[1] if cands else None
         if target and held and held != target and elig.get(held) and max(cands)[0] < scores[held] + margin:
             target = held
@@ -78,6 +80,11 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
                     elif lo <= sp:
                         px = sp
                 if px is not None:
+                    if log is not None:
+                        log.append(dict(code=held, entry_i=entry_i, exit_i=i, entry=entry, exit=px,
+                                        reason="switch" if target != held else ("gap_stop" if px == o else "stop")))
+                    if target == held and cooldown:
+                        blocked[held] = i + cooldown
                     proceeds = units * px * (1 - ONE_WAY)
                     gain = proceeds - cost_basis
                     if held not in TAX_EXEMPT and gain > 0:
@@ -95,7 +102,7 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
                 units = invest / (o * (1 + ONE_WAY))
                 cost_basis = invest
                 cash -= invest
-                held, entry = target, o
+                held, entry, entry_i = target, o, i
         value = cash
         if held:
             c_ = arr[held]["Close"][i]
