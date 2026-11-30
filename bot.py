@@ -1553,6 +1553,8 @@ def core_desired_shares(target_value, price, current_shares, min_trade_value):
         return current_shares
     return desired
 
+CORE_RETIRED_NAMES = {"161510": "PLUS 고배당주"}  # 코어에서 빠진 ETF 이름(매도 기록용)
+
 def plan_core_rebalance(total_assets, prices, core_state):
     """코어 목표 대비 매도·매수 계획을 만든다. 매도를 먼저 실행하도록 정렬한다.
 
@@ -1563,6 +1565,17 @@ def plan_core_rebalance(total_assets, prices, core_state):
     budget = total_assets * CORE_ALLOCATION_PCT
     min_trade_value = total_assets * CORE_MIN_TRADE_PCT
     sells, buys = [], []
+    # 코어 목록에서 빠진 종목(교체된 ETF)은 전량 매도한다.
+    for code, item in core_holdings(core_state).items():
+        if code in CORE_TARGETS:
+            continue
+        shares = core_shares(core_state, code)
+        if shares <= 0:
+            continue
+        price = float(prices.get(code) or 0)
+        if price <= 0:
+            return None
+        sells.append(("sell", code, item.get("name") or CORE_RETIRED_NAMES.get(code, code), shares, price))
     for code, (name, weight) in CORE_TARGETS.items():
         price = float(prices.get(code) or 0)
         if price <= 0:
