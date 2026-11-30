@@ -32,7 +32,8 @@ def prepare(start="2017-01-02"):
 
 
 def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
-             margin=0.02, stop=0.05, alloc=0.5, assets=None, size_fn=None, cash_rate=0.0, log=None, cooldown=0):
+             margin=0.02, stop=0.05, alloc=0.5, assets=None, size_fn=None, cash_rate=0.0, log=None, cooldown=0, reenter=None):
+    """reenter: 손절한 날 종가에 다시 진입 — 'any'(같은 종목 포함) / 'other'(다른 1등 종목일 때만)."""
     """size_fn(code, i)가 주어지면 종목별 투입 비율(0~1)을 그 값으로 쓴다. cash_rate: 미투입 현금 연이율."""
     assets = assets or list(arr)
     need = max(ma + slope, long + 1)
@@ -67,6 +68,7 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
         if target and held and held != target and elig.get(held) and max(cands)[0] < scores[held] + margin:
             target = held
         exited = False
+        stopped_code = None
         if held:
             o, lo, hi = arr[held]["Open"][i], arr[held]["Low"][i], arr[held]["High"][i]
             if not np.isnan(o):
@@ -91,7 +93,18 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
                         proceeds -= gain * DIVIDEND_TAX
                     trades.append(proceeds / cost_basis - 1)
                     cash += proceeds
+                    stopped_code = held if target == held else None
                     held, units, exited = None, 0.0, True
+        if (exited and reenter and target and stopped_code
+                and (reenter == "any" or target != stopped_code)):
+            c_ = arr[target]["Close"][i]
+            if not np.isnan(c_):
+                w = size_fn(target, i) if size_fn else alloc
+                invest = cash * w if w < 1 else cash
+                units = invest / (c_ * (1 + ONE_WAY))
+                cost_basis = invest
+                cash -= invest
+                held, entry, entry_i = target, c_, i
         if held is None and target and not exited:
             o = arr[target]["Open"][i]
             vi = valid_idx[target]
