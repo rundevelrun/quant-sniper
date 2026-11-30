@@ -2257,6 +2257,7 @@ def run_trading_loop():
         )
         api.get_cash_balance(force_refresh=True)
         print(f"[CASHFLOW] 출금가능 {api.withdrawable} / D+1 출금가능 {api.withdrawable_d1}", flush=True)
+        print(f"[CASHFLOW] 예수금 상세 {getattr(api, 'cash_detail', {})}", flush=True)
         if check_flows is None:
             print("[CASHFLOW] 입출금 내역 조회 실패: 잔고 추정 방식으로 동작", flush=True)
         else:
@@ -3803,6 +3804,10 @@ def run_trading_loop():
                 park_cash = api.get_cash_balance(force_refresh=True)
                 park_total_assets = float(account.get("total_assets") or 0)
                 park_qty = parking_buy_shares(park_total_assets, park_cash, park_price)
+                print(
+                    f"[{now_str}] [PARK] 주문가능 {park_cash:,.0f} · 총자산 {park_total_assets:,.0f} "
+                    f"· 가격 {park_price:,.0f} → 매수 {park_qty}주", flush=True,
+                )
                 if park_qty > 0:
                     bought_qty, bought_price, buy_error = execute_parking_order(
                         api, "buy", park_qty, park_price
