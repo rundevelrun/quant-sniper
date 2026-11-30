@@ -189,13 +189,17 @@ class KiwoomRestAPI:
             try:
                 with urllib.request.urlopen(req, timeout=10) as r:
                     data = json.loads(r.read().decode("utf-8"))
-                    balance = _number(data.get("ord_alow_amt", data.get("entr", 0.0)))
+                    # ETF·우량주는 증거금 100%라 당일 매도대금(D+2 결제 전)도 바로 매수에 쓸 수 있다.
+                    # ord_alow_amt는 이를 빼고 계산해 매도 당일·다음 날 매수 여력을 과소평가한다.
+                    balance = _number(data.get(
+                        "100stk_ord_alow_amt", data.get("ord_alow_amt", data.get("entr", 0.0))
+                    ))
                     # 계좌 간 이체 안내용: 실제 출금 가능 금액(오늘·D+1)
                     self.withdrawable = _number(data.get("pymn_alow_amt"))
                     self.withdrawable_d1 = _number(data.get("d1_pymn_alow_amt"))
                     # 점검용: 예수금·D+2 추정 예수금(매도대금 반영 여부 확인)
                     self.cash_detail = {k: _number(data.get(k)) for k in (
-                        "entr", "d1_entra", "d2_entra", "ord_alow_amt", "pymn_alow_amt")}
+                        "entr", "d2_entra", "ord_alow_amt", "100stk_ord_alow_amt", "pymn_alow_amt")}
                     self.cash_balance_cache = balance
                     self.cash_balance_cache_at = now
                     return balance

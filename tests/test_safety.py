@@ -1665,5 +1665,29 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(bot.dashboard_hero_lines({}), [])
 
 
+    def test_cash_balance_uses_100pct_margin_orderable_amount(self):
+        import io
+        import threading
+        import kiwoom_api
+        api = kiwoom_api.KiwoomRestAPI.__new__(kiwoom_api.KiwoomRestAPI)
+        api.base_url, api.token, api.token_expiry = "https://x", "T", 9e18
+        api._token_lock = threading.Lock()
+        api.cash_balance_cache, api.cash_balance_cache_at, api.cash_balance_cache_ttl = None, 0, 60
+        body = json.dumps({"entr": "000000000084762", "ord_alow_amt": "000000000040467",
+                           "100stk_ord_alow_amt": "000000000132033",
+                           "pymn_alow_amt": "000000000040467"}).encode()
+
+        class Resp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        with mock.patch("urllib.request.urlopen", lambda req, timeout=10: Resp(body)):
+            self.assertEqual(api.get_cash_balance(force_refresh=True), 132033.0)
+        self.assertEqual(api.withdrawable, 40467.0)
+
+
 if __name__ == "__main__":
     unittest.main()
