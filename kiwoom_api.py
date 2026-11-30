@@ -197,7 +197,7 @@ class KiwoomRestAPI:
                     return balance
             except urllib.error.HTTPError as e:
                 # 주문 직후 연속 조회 시 키움이 429(요청 과다)를 돌려준다. 잠시 쉬고 재시도.
-                if e.code == 429 and attempt < 2:
+                if e.code in (429, 502, 503, 504) and attempt < 2:
                     time.sleep(1.0 + attempt)
                     continue
                 print(f"[ERR] 예수금 조회 실패: {e}")
@@ -221,11 +221,19 @@ class KiwoomRestAPI:
             f"{self.base_url}{path}", data=json.dumps(body).encode("utf-8"),
             headers=headers, method="POST"
         )
-        try:
-            with urllib.request.urlopen(request, timeout=10) as response:
-                data = json.loads(response.read().decode("utf-8"))
-        except Exception as exc:
-            return {"return_code": -1, "return_msg": str(exc)}
+        # 조회 전용 TR이라 게이트웨이 일시 오류(429·502·503·504)는 잠시 쉬고 두 번까지 다시 묻는다.
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(request, timeout=10) as response:
+                    data = json.loads(response.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code in (429, 502, 503, 504) and attempt < 2:
+                    time.sleep(1.0 + attempt)
+                    continue
+                return {"return_code": -1, "return_msg": str(exc)}
+            except Exception as exc:
+                return {"return_code": -1, "return_msg": str(exc)}
         if "8005" in str(data.get("return_msg", "")):
             self.invalidate_token(token)  # 다음 호출에서 새 토큰 발급
         return data
