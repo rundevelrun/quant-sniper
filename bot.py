@@ -239,6 +239,26 @@ def dashboard_return_cell(value, asset_name, context):
         f'{dashboard_return(value, asset_name, context, html_image=True)}</td>'
     )
 
+def dashboard_hero_lines(context):
+    """배너 아래 가운데에 전략 수익률(TWR)을 크게, 나머지 수익 지표를 작게 보여준다."""
+    twr = context.get("twr_return_pct")
+    if twr is None:
+        return []
+    fmt = lambda v: f"{float(v):+.2f}%" if v is not None else "-"
+    icon = "📈" if float(twr) >= 0 else "📉"
+    sub = " · ".join(
+        f"{label} {fmt(context.get(key))}"
+        for label, key in (("오늘", "daily_return_pct"), ("누적", "cumulative_return_pct"))
+    )
+    drawdown = context.get("account_drawdown_pct")
+    if drawdown is not None:
+        sub += f" · 고점 대비 {-abs(float(drawdown)):.2f}%"
+    return [
+        f'<h1 align="center">{icon} 전략 수익률 {fmt(twr)}</h1>',
+        f'<p align="center">{sub}<br><sub>입출금 영향을 뺀 수익률(TWR)</sub></p>',
+        "",
+    ]
+
 def order_dashboard_sections(lines, order):
     """완성된 Markdown 섹션을 지정된 운영 우선순위로 재배치한다."""
     starts = [index for index, line in enumerate(lines) if line.startswith("## ")]
@@ -431,6 +451,7 @@ def render_dashboard(status, detail, positions, realtime, events, now=None, cont
     )
     lines = [
         *DASHBOARD_HEADER_LINES,
+        *dashboard_hero_lines(context),
         f"> 마지막 갱신: **{now.strftime('%Y-%m-%d %H:%M:%S')} KST**  ",
         "> 갱신 주기: **보유 중 매 5분 10초(00·05·10…분) · 상태/신호/거래 변경 즉시 · 무보유·무변화 시 00분 10초·30분 10초**", "",
         "## 현재 상태", "",
@@ -647,7 +668,7 @@ def render_dashboard(status, detail, positions, realtime, events, now=None, cont
         '<th width="14%">신규 매수</th><th width="24%">계좌 고점 대비 낙폭</th>',
         f'<th width="{RETURN_COLUMN_WIDTH}" nowrap align="center">오늘 수익률</th>',
         f'<th width="{RETURN_COLUMN_WIDTH}" nowrap align="center">누적 수익률</th>',
-        f'<th width="{RETURN_COLUMN_WIDTH}" nowrap align="center">전략 수익률 (TWR)</th>',
+        f'<th width="{RETURN_COLUMN_WIDTH}" nowrap align="center">⭐ 전략 수익률 (TWR)</th>',
         '<th width="14%">주문 배율</th>',
         '<th width="14%">남은 슬롯</th>',
         '</tr></thead><tbody><tr>',

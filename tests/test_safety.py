@@ -1656,5 +1656,14 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
 
+    def test_dashboard_hero_shows_twr(self):
+        import bot
+        lines = bot.dashboard_hero_lines({"twr_return_pct": -1.234, "daily_return_pct": 0.5,
+                                          "cumulative_return_pct": None, "account_drawdown_pct": 2.0})
+        self.assertIn("📉 전략 수익률 -1.23%", lines[0])
+        self.assertIn("오늘 +0.50% · 누적 - · 고점 대비 -2.00%", lines[1])
+        self.assertEqual(bot.dashboard_hero_lines({}), [])
+
+
 if __name__ == "__main__":
     unittest.main()
