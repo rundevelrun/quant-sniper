@@ -32,7 +32,7 @@ def prepare(start="2017-01-02"):
 
 
 def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
-             margin=0.02, stop=0.05, alloc=0.5, assets=None, size_fn=None, cash_rate=0.0, log=None, cooldown=0, reenter=None, fast_exit=None, pullback=None, pullback_assets=None):
+             margin=0.02, stop=0.05, alloc=0.5, assets=None, size_fn=None, cash_rate=0.0, log=None, cooldown=0, reenter=None, fast_exit=None, pullback=None, pullback_assets=None, elig_fn=None):
     """reenter: 손절한 날 종가에 다시 진입 — 'any'(같은 종목 포함) / 'other'(다른 1등 종목일 때만)."""
     """size_fn(code, i)가 주어지면 종목별 투입 비율(0~1)을 그 값으로 쓴다. cash_rate: 미투입 현금 연이율."""
     assets = assets or list(arr)
@@ -63,6 +63,8 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
             sc = 0.4 * (last / cl[-short - 1] - 1) + 0.6 * (last / cl[-long - 1] - 1)
             scores[c] = sc
             elig[c] = last > ma_now * (1 + band) and ma_now > ma_prev and sc > 0
+            if elig_fn is not None and elig[c] and not elig_fn(c, i):
+                elig[c] = False
             # 급락 필터: 최근 5일 고점 대비 pullback 이상 빠졌으면 후보에서 제외(진입·보유 모두)
             if pullback and (pullback_assets is None or c in pullback_assets) and len(cl) >= 5:
                 if last / cl[-5:].max() - 1 <= -pullback:
