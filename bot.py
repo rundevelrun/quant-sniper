@@ -57,6 +57,7 @@ from config import (
 from strategy import calculate_atr, evaluate_signals, is_favorable_market
 from kiwoom_api import KiwoomRestAPI
 from kiwoom_realtime import KiwoomRealtimeFeed
+import ai_orders as ai
 from research_store import record_research_snapshot
 
 TRADES_FILE = os.path.join(BASE_DIR, "trades.json")
@@ -519,6 +520,13 @@ def render_dashboard(status, detail, positions, realtime, events, now=None, cont
             elif strategy == MIM_STRATEGY:
                 display_strategy = "장마감 모멘텀"
                 exit_plan = f"-{MIM_STOP_LOSS_PCT*100:.1f}% 손절 또는 {MIM_EXIT_TIME} 청산"
+            elif strategy == ai.AI_STRATEGY:
+                display_name = name.removesuffix(" (AI)")
+                display_strategy = "AI 개입"
+                exit_plan = (
+                    f"-{float(pos.get('stop_loss_pct', ai.AI_DEFAULT_STOP_PCT))*100:.0f}% 손절 · +4% 보호 · +8% 추적"
+                    f" · {pos.get('exit_by', '-')} 규칙 복귀"
+                )
             else:
                 display_strategy = strategy
                 exit_plan = "ATR 손절 · +4% 보호 · +8% 추적 · 타임스탑"
@@ -1460,6 +1468,10 @@ def execute_etf_order(api, side, code, name, shares, price_hint, reason):
     """
     if side == "buy":
         order = api.send_buy_order(code, name, shares, price_hint, exchange="KRX")
+        retry = buyable_qty_from_rejection(order.get("message")) if order.get("status") == "error" else 0
+        if 0 < retry < shares:  # 시장가 증거금(상한가 기준) 부족 → 가능 수량으로 한 번 재주문
+            shares = retry
+            order = api.send_buy_order(code, name, shares, price_hint, exchange="KRX")
     else:
         order = api.send_sell_order(
             code, name, shares, price_hint, reason, exchange="KRX",
@@ -1634,6 +1646,20 @@ def remember_core_last_prices(core_state, prices):
     return changed
 
 CORE_STRATEGY_LABEL = "코어 자산배분"
+AI_ORDERS_FILE = os.path.join(BASE_DIR, "ai_orders.json")
+ETF_BRANDS = ("KODEX", "TIGER", "ACE", "RISE", "SOL", "PLUS", "KIWOOM", "HANARO", "KOSEF", "TIME", "ARIRANG")
+
+def realtime_symbol_set(positions, core_state, extra=()):
+    """실시간 구독 대상(보유 포지션·코어·대기자금·추세전환 후보·AI 지시 대상)."""
+    return (
+        [MARKET_PROXY_CODE, KOSDAQ_MARKET_PROXY_CODE]
+        + list(ETF_ROTATION_ASSETS) + list(SECTOR_ETF_ASSETS)
+        + ([PARKING_ETF_CODE] if PARKING_ENABLED else [])
+        + (list(CORE_TARGETS) if CORE_ALLOCATION_ENABLED else [])
+        + list(core_holdings(core_state))
+        + [p.get("code") for p in positions.values()]
+        + list(extra)
+    )
 
 def core_sell_trade_record(core_state, code, name, qty, fill_price, signal_price, now_str):
     """코어 매도를 청산 기록용 거래로 만든다(평균단가 기준 손익, 비용은 편도 매도 비용만)."""
@@ -3026,6 +3052,10 @@ def run_trading_loop():
             if (
                 ETF_ROTATION_ENABLED and rotation_target_code
                 and not rotation_position and not rotation_blocked_today
+                and not ai.rotation_paused(ai.load(AI_ORDERS_FILE), today_str)
+                and rotation_target_code not in {
+                    p.get("code") for p in positions.values() if p.get("strategy") == ai.AI_STRATEGY
+                }
                 and rotation_gap_allowed
                 and etf_tradeability_by_code.get(
                     rotation_target_code, {}
@@ -3173,8 +3203,9 @@ def run_trading_loop():
                 is_mim_position = pos.get("strategy") == MIM_STRATEGY
                 is_rotation_position = pos.get("strategy") == ETF_ROTATION_STRATEGY
                 is_sector_position = pos.get("strategy") == SECTOR_ETF_STRATEGY
+                is_ai_position = pos.get("strategy") == ai.AI_STRATEGY
                 if name not in candles_dict and not (
-                    is_mim_position or is_rotation_position or is_sector_position
+                    is_mim_position or is_rotation_position or is_sector_position or is_ai_position
                 ):
                     continue
                 # 체결이 뜸한 종목도 청산 판단을 건너뛰지 않도록 최근 60초 체결가까지 인정한다.
@@ -3224,6 +3255,9 @@ def run_trading_loop():
                         if pos.get("entry_date") != today_str
                         else "장마감 모멘텀 당일 청산"
                     )
+                elif is_ai_position and ai.exit_due(pos, today_str):
+                    exit_price = curr_p
+                    exit_reason = ai.exit_due(pos, today_str)
                 else:
                     stop_price, stop_reason = update_position_stop(
                         pos, quote.get("high_water", curr_p)
@@ -3231,7 +3265,7 @@ def run_trading_loop():
                     if curr_p <= stop_price:
                         exit_price = stop_price
                         exit_reason = stop_reason
-                    elif not (is_rotation_position or is_sector_position):
+                    elif not (is_rotation_position or is_sector_position or is_ai_position):
                         time_exit_reason = time_stop_reason(pos, curr_p)
                         if time_exit_reason:
                             exit_price = curr_p
@@ -3851,6 +3885,107 @@ def run_trading_loop():
                     core_state.pop("rotation_resize_pending", None)
                     core_state.pop("rotation_resize_reason", None)
                     save_json(CORE_STATE_FILE, core_state)
+
+            # Claude 재량 개입(사용자 승인 지시)을 장중에 하나씩 처리한다.
+            ai_list = ai.load(AI_ORDERS_FILE)
+            ai_todo = ai.pending(ai_list)
+            if (
+                ai_todo and ai.in_window(now) and CURRENT_MARKET_OPEN
+                and account.get("ok") and not (trading_halted or account_lookup_failed)
+            ):
+                order = ai_todo[0]
+                blocked = set(CORE_TARGETS) | set(core_holdings(core_state)) | {PARKING_ETF_CODE}
+                is_etf = str(order.get("code")) in ETF_ROTATION_ASSETS or str(order.get("name", "")).upper().startswith(ETF_BRANDS)
+                problem = ai.validate(order, positions, blocked, is_etf)
+                if problem:
+                    ai.stamp(order, "failed", problem)
+                    record_dashboard_event("RISK", order.get("name", ""), order.get("code", ""), f"AI 개입 거부: {problem}")
+                    print(f"[{now_str}] [AI] 지시 {order.get('id')} 거부: {problem}", flush=True)
+                elif order["action"] == "pause_rotation":
+                    ai.stamp(order, "done", f"{order['until']}까지 추세전환 신규 진입 중단")
+                    record_dashboard_event("SYSTEM", reason=f"AI 개입: 추세전환 신규 진입 {order['until']}까지 중단")
+                else:
+                    code = str(order["code"])
+                    realtime.set_symbols(realtime_symbol_set(positions, core_state, [code]))
+                    ai_quote = realtime.quote(code, EXIT_QUOTE_MAX_AGE_SECONDS)
+                    if not ai_quote:
+                        print(f"[{now_str}] [AI] {code} 실시간 시세 대기", flush=True)
+                    elif order["action"] == "sell":
+                        sell_name, sell_pos = next((n, p) for n, p in positions.items() if p.get("code") == code)
+                        req = order.get("shares")
+                        qty = sell_pos["shares"] if req in (None, "all") else min(int(req), sell_pos["shares"])
+                        price = float(ai_quote["price"])
+                        filled, fill_price, err = execute_etf_order(
+                            api, "sell", code, sell_name, qty, price, f"AI 개입: {order.get('reason', '')}"[:40],
+                        )
+                        if filled > 0:
+                            entry = float(sell_pos["buy_price"])
+                            cost_krw = filled * fill_price * float(sell_pos.get("roundtrip_cost_pct", TOTAL_ROUNDTRIP_COST_PCT))
+                            net_krw = filled * (fill_price - entry) - cost_krw
+                            trades.append({
+                                "timestamp": now_str, "type": "SELL", "name": sell_name, "code": code,
+                                "shares": filled, "entry_price": entry, "exit_price": fill_price,
+                                "signal_price": price, "price_source": "broker_execution",
+                                "gross_return_pct": round((fill_price / entry - 1) * 100, 2),
+                                "net_return_pct": round(net_krw / (filled * entry) * 100, 2),
+                                "cost_fee_krw": round(cost_krw, 0), "net_profit_krw": round(net_krw, 0),
+                                "reason": f"AI 개입: {order.get('reason', '')}",
+                                "strategy": sell_pos.get("strategy"),
+                                "entry_date": sell_pos.get("entry_date"),
+                                "days_held": int(sell_pos.get("days_held", 0)),
+                            })
+                            sell_pos["shares"] -= filled
+                            if sell_pos["shares"] <= 0:
+                                del positions[sell_name]
+                            save_json(POSITIONS_FILE, positions)
+                            save_json(TRADES_FILE, trades)
+                            record_dashboard_event("SELL", sell_name, code, "AI 개입 매도",
+                                                   shares=filled, price=round(fill_price, 2))
+                            dashboard_dirty = True
+                        ai.stamp(order, "done" if not err else "failed",
+                                 f"{filled}주 @{fill_price:,.0f}" + (f" · {err}" if err else ""))
+                        if err:
+                            trading_halted = True
+                            risk_reasons.append(f"AI 개입 매도 체결 미확인: {err}")
+                    else:
+                        price = float(ai_quote["price"])
+                        total = float(account.get("total_assets") or 0)
+                        qty = ai.buy_qty(total, order["alloc_pct"], price)
+                        cash_now = api.get_cash_balance(force_refresh=True)
+                        shortfall = qty * price - entry_cash_after_reserve(total, cash_now)
+                        sell_qty = parking_sell_shares_needed(shortfall, parking_price, parking_shares(parking)) if qty > 0 else 0
+                        if sell_qty > 0:
+                            sold_qty, sold_price, sell_error = execute_parking_order(api, "sell", sell_qty, parking_price)
+                            if sold_qty > 0:
+                                parking = apply_parking_fill(parking, "sell", sold_qty, sold_price, today_str)
+                                save_json(PARKING_STATE_FILE, parking)
+                            cash_now = api.get_cash_balance(force_refresh=True)
+                        qty = min(qty, int(entry_cash_after_reserve(total, cash_now) // price))
+                        if qty < 1:
+                            ai.stamp(order, "failed", "매수 가능 수량 없음(현금 부족 또는 1주 가격 초과)")
+                        else:
+                            ai_name = f"{order.get('name') or code} (AI)"
+                            filled, fill_price, err = execute_etf_order(
+                                api, "buy", code, ai_name, qty, price, "AI 개입",
+                            )
+                            if filled > 0:
+                                positions[ai_name] = ai.new_position(order, filled, fill_price, today_str)
+                                realtime.reset_high_water(code, fill_price)
+                                save_json(POSITIONS_FILE, positions)
+                                trades.append({
+                                    "timestamp": now_str, "type": "BUY", "name": ai_name, "code": code,
+                                    "shares": filled, "entry_price": fill_price, "signal_price": price,
+                                    "stop_loss_pct": positions[ai_name]["stop_loss_pct"], "strategy": ai.AI_STRATEGY,
+                                    "reason": order.get("reason", ""),
+                                })
+                                save_json(TRADES_FILE, trades)
+                                record_dashboard_event("BUY", ai_name, code, "AI 개입 매수",
+                                                       shares=filled, price=round(fill_price, 2))
+                                dashboard_dirty = True
+                            ai.stamp(order, "done" if filled > 0 and not err else "failed",
+                                     f"{filled}주 @{fill_price:,.0f}" + (f" · {err}" if err else ""))
+                print(f"[{now_str}] [AI] 지시 {order.get('id')} → {order.get('status')} {order.get('result', '')}", flush=True)
+                ai.save(AI_ORDERS_FILE, ai_list)
 
             # 장 막판(진입 종료 후)에 남는 현금을 하루 한 번 대기자금 ETF에 넣는다.
             if (

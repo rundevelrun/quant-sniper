@@ -1731,5 +1731,47 @@ class SafetyTests(unittest.TestCase):
         self.assertIn('<td align="center">0</td>', perf)
 
 
+    def test_ai_orders_validation_and_lifecycle(self):
+        import ai_orders as ai
+        positions = {"KODEX 인버스 추세": {"code": "114800", "shares": 188, "strategy": "시장 ETF 3상태 추세전환"}}
+        buy = {"id": "1", "action": "buy", "code": "102110", "name": "TIGER 200", "alloc_pct": 0.15,
+               "exit_by": "2026-12-09", "approved": True}
+        self.assertIsNone(ai.validate(buy, positions, set(), True))
+        self.assertIn("비중", ai.validate({**buy, "alloc_pct": 0.5}, positions, set(), True))
+        self.assertIn("비중", ai.validate({**buy, "alloc_pct": 0.15}, positions, set(), False))  # 개별주 10% 상한
+        self.assertIn("exit_by", ai.validate({**buy, "exit_by": None}, positions, set(), True))
+        self.assertIn("관리", ai.validate({**buy, "code": "114800"}, positions, set(), True))
+        self.assertIn("관리", ai.validate(buy, positions, {"102110"}, True))
+        self.assertIsNone(ai.validate({"action": "sell", "code": "114800"}, positions, set(), True))
+        self.assertIn("보유", ai.validate({"action": "sell", "code": "005930"}, positions, set(), True))
+        self.assertEqual(ai.pending([buy, {**buy, "approved": False}, {**buy, "status": "done"}]), [buy])
+        self.assertTrue(ai.rotation_paused([{"action": "pause_rotation", "until": "2026-12-05", "approved": True,
+                                             "status": "done"}], "2026-12-03"))
+        self.assertFalse(ai.rotation_paused([{"action": "pause_rotation", "until": "2026-12-05", "approved": True,
+                                              "status": "done"}], "2026-12-06"))
+        self.assertEqual(ai.buy_qty(585000, 0.15, 83945), 1)
+        pos = ai.new_position(buy, 1, 83945, "2026-12-02")
+        self.assertEqual(pos["strategy"], ai.AI_STRATEGY)
+        self.assertIsNone(ai.exit_due(pos, "2026-12-08"))
+        self.assertIn("규칙 복귀", ai.exit_due(pos, "2026-12-09"))
+
+    def test_etf_order_retries_with_buyable_qty(self):
+        import bot
+
+        class Api:
+            def __init__(self):
+                self.calls = []
+
+            def send_buy_order(self, code, name, qty, price, exchange="KRX"):
+                self.calls.append(qty)
+                if len(self.calls) == 1:
+                    return {"status": "error", "message": "[2000](855056:매수증거금이 부족합니다. 3주 매수가능)"}
+                return {"status": "filled"}
+
+        api = Api()
+        filled, _, err = bot.execute_etf_order(api, "buy", "102110", "TIGER 200", 5, 83945, "x")
+        self.assertEqual((filled, err, api.calls), (3, None, [5, 3]))
+
+
 if __name__ == "__main__":
     unittest.main()

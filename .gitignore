@@ -21,3 +21,5 @@ backtest/.cache/
 backtest/.cache/
 core_state.json
 parking_state.json
+ai_orders.json
+ai_orders.json.tmp
