@@ -1708,5 +1708,28 @@ class SafetyTests(unittest.TestCase):
         self.assertIsNone(bot.core_sell_trade_record({}, "x", "x", 1, 100, 100, "t"))
 
 
+    def test_closed_table_shows_core_sells_but_stats_exclude_them(self):
+        import bot
+
+        class RT:
+            def quote(self, code, *_):
+                return None
+
+            def is_healthy(self):
+                return True, ""
+
+        trades = [
+            {"timestamp": "2026-12-01 10:07:05", "type": "SELL", "name": "PLUS 고배당주", "code": "161510",
+             "shares": 1, "entry_price": 20730, "exit_price": 21795, "net_return_pct": 4.91,
+             "net_profit_krw": 1018, "cost_fee_krw": 47, "reason": "코어 종목 교체",
+             "strategy": bot.CORE_STRATEGY_LABEL, "entry_date": "2026-11-27", "days_held": 3},
+        ]
+        md = bot.render_dashboard("running", "x", {}, RT(), [], context={"all_trades": trades})
+        closed = md.split("## 청산 전체 기록", 1)[1]
+        self.assertIn("PLUS 고배당주", closed)
+        perf = md.split("## 전체 성과", 1)[1].split("## ", 1)[0]
+        self.assertIn('<td align="center">0</td>', perf)
+
+
 if __name__ == "__main__":
     unittest.main()

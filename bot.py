@@ -710,8 +710,10 @@ def render_dashboard(status, detail, positions, realtime, events, now=None, cont
         '<th>청산 사유</th>',
         '</tr></thead><tbody>',
     ]
+    # 청산 기록 표는 코어 리밸런싱 매도까지 모두 보여 준다(성과 통계만 제외).
     recent_sells = sorted(
-        all_sells, key=lambda trade: str(trade.get("timestamp", "")), reverse=True
+        [trade for trade in context.get("all_trades", []) if trade.get("type") == "SELL"],
+        key=lambda trade: str(trade.get("timestamp", "")), reverse=True,
     )
     all_trades = context.get("all_trades", [])
     for index, trade in enumerate(recent_sells):
