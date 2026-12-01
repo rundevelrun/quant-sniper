@@ -1689,5 +1689,14 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(api.withdrawable, 40467.0)
 
 
+    def test_buyable_qty_from_margin_rejection(self):
+        import bot
+        msg = "[2000](855056:매수증거금이 부족합니다. 115주 매수가능)"
+        self.assertEqual(bot.buyable_qty_from_rejection(msg), 115)
+        self.assertEqual(bot.buyable_qty_from_rejection("1,234주 매수가능"), 1234)
+        self.assertEqual(bot.buyable_qty_from_rejection("주문 거부"), 0)
+        self.assertEqual(bot.buyable_qty_from_rejection(None), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

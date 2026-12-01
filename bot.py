@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import json
 import datetime
@@ -1521,6 +1522,14 @@ def mark_flow_rebalance(core_state, external_flow, current_assets):
     # 추세전환 보유분도 같은 창에서 목표 비중으로 맞춘다(백테스트는 비율 기준이라 입출금과 무관하게 비중 유지).
     core_state["rotation_resize_pending"] = True
     return True
+
+def buyable_qty_from_rejection(message):
+    """'매수증거금이 부족합니다. 115주 매수가능' 거절에서 증권사가 알려준 가능 수량을 꺼낸다.
+
+    시장가 매수는 상한가 기준으로 증거금을 잡아 계산상 현금보다 적게 살 수 있다.
+    """
+    match = re.search(r"(\d[\d,]*)\s*주\s*매수\s*가능", str(message or ""))
+    return int(match.group(1).replace(",", "")) if match else 0
 
 def plan_rotation_resize(pos, price, total_assets, alloc_pct, size_multiplier=1.0,
                          min_gap_ratio=0.10):
@@ -3494,6 +3503,21 @@ def run_trading_loop():
                             code, name, shares, entry_p,
                             exchange=sig.get("order_exchange", "SOR"),
                         )
+                        # 시장가 증거금(상한가 기준) 부족 거절이면 증권사가 알려준 수량으로 한 번만 다시 낸다.
+                        retry_qty = (
+                            buyable_qty_from_rejection(order.get("message"))
+                            if order.get("status") == "error" else 0
+                        )
+                        if 0 < retry_qty < shares:
+                            print(
+                                f"[{now_str}] [ORDER] {name} 증거금 부족 거절 → "
+                                f"{shares}주 대신 {retry_qty}주로 재주문", flush=True,
+                            )
+                            shares = retry_qty
+                            order = api.send_buy_order(
+                                code, name, shares, entry_p,
+                                exchange=sig.get("order_exchange", "SOR"),
+                            )
                         if order.get("status") == "filled":
                             filled_qty = shares
                             fill_price = entry_p
