@@ -391,8 +391,9 @@ def render_dashboard(status, detail, positions, realtime, events, now=None, cont
     wins = sum(1 for value in returns if value > 0)
     win_rate = (wins / len(returns) * 100) if returns else None
     avg_return = (sum(returns) / len(returns)) if returns else None
+    # 코어 리밸런싱 매도는 청산 기록에는 보이되 매매 전략 성적(승률 등)에서는 뺀다.
     all_sells = [trade for trade in context.get("all_trades", [])
-                 if trade.get("type") == "SELL"]
+                 if trade.get("type") == "SELL" and trade.get("strategy") != CORE_STRATEGY_LABEL]
     all_returns = [float(trade["net_return_pct"]) for trade in all_sells
                    if trade.get("net_return_pct") is not None]
     all_wins = [value for value in all_returns if value > 0]
@@ -1630,6 +1631,29 @@ def remember_core_last_prices(core_state, prices):
             changed = True
     return changed
 
+CORE_STRATEGY_LABEL = "코어 자산배분"
+
+def core_sell_trade_record(core_state, code, name, qty, fill_price, signal_price, now_str):
+    """코어 매도를 청산 기록용 거래로 만든다(평균단가 기준 손익, 비용은 편도 매도 비용만)."""
+    item = core_holdings(core_state).get(code, {})
+    entry = float(item.get("avg_price") or 0)
+    if entry <= 0 or qty <= 0:
+        return None
+    cost_krw = qty * fill_price * (TRANSACTION_TAX_PCT + BROKER_COMMISSION_PCT)
+    net_krw = qty * (fill_price - entry) - cost_krw
+    return {
+        "timestamp": now_str, "type": "SELL", "name": name, "code": code,
+        "shares": int(qty), "entry_price": entry, "exit_price": float(fill_price),
+        "signal_price": float(signal_price), "price_source": "broker_execution",
+        "gross_return_pct": round((fill_price / entry - 1) * 100, 2),
+        "net_return_pct": round(net_krw / (qty * entry) * 100, 2),
+        "cost_fee_krw": round(cost_krw, 0), "net_profit_krw": round(net_krw, 0),
+        "reason": "코어 리밸런싱(비중 초과분)" if code in CORE_TARGETS else "코어 종목 교체",
+        "strategy": CORE_STRATEGY_LABEL,
+        "entry_date": item.get("entry_date"),
+        "days_held": int(item.get("days_held", 0) or 0),
+    }
+
 def apply_core_fill(core_state, side, code, filled_qty, fill_price):
     """코어 체결을 로컬 장부에 반영한다(평균단가 유지)."""
     core_state = dict(core_state or {})
@@ -1639,6 +1663,7 @@ def apply_core_fill(core_state, side, code, filled_qty, fill_price):
         shares = max(0, int(item.get("shares", 0) or 0))
         if side == "buy":
             avg = float(item.get("avg_price") or 0)
+            item.setdefault("entry_date", datetime.datetime.now().strftime("%Y-%m-%d"))
             item["avg_price"] = (avg * shares + fill_price * filled_qty) / (shares + filled_qty)
             item["shares"] = shares + filled_qty
         else:
@@ -3672,6 +3697,13 @@ def run_trading_loop():
                             "코어 자산배분 리밸런싱",
                         )
                         if filled_qty > 0:
+                            if side == "sell":
+                                record = core_sell_trade_record(
+                                    core_state, code, name, filled_qty, fill_price, price, now_str
+                                )
+                                if record:
+                                    trades.append(record)
+                                    save_json(TRADES_FILE, trades)
                             core_state = apply_core_fill(
                                 core_state, side, code, filled_qty, fill_price
                             )

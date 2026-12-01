@@ -1698,5 +1698,15 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(bot.buyable_qty_from_rejection(None), 0)
 
 
+    def test_core_sell_recorded_but_excluded_from_strategy_stats(self):
+        import bot
+        state = {"holdings": {"161510": {"shares": 1, "avg_price": 20730, "days_held": 5, "entry_date": "2026-11-27"}}}
+        rec = bot.core_sell_trade_record(state, "161510", "PLUS 고배당주", 1, 21900, 21905, "2026-12-01 10:07:05")
+        self.assertEqual(rec["strategy"], bot.CORE_STRATEGY_LABEL)
+        self.assertEqual(rec["reason"], "코어 종목 교체")
+        self.assertGreater(rec["net_return_pct"], 5)
+        self.assertIsNone(bot.core_sell_trade_record({}, "x", "x", 1, 100, 100, "t"))
+
+
 if __name__ == "__main__":
     unittest.main()
