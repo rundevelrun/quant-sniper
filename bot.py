@@ -3784,7 +3784,7 @@ def run_trading_loop():
                                             "net_return_pct": round(net_krw / (filled * before_price) * 100, 2),
                                             "cost_fee_krw": round(cost_krw, 0),
                                             "net_profit_krw": round(net_krw, 0),
-                                            "reason": "큰 출금: 추세전환 비중 축소",
+                                            "reason": core_state.get("rotation_resize_reason") or "큰 출금: 추세전환 비중 축소",
                                             "strategy": resize_pos.get("strategy"),
                                             "entry_date": resize_pos.get("entry_date"),
                                             "days_held": int(resize_pos.get("days_held", 0)),
@@ -3794,8 +3794,10 @@ def run_trading_loop():
                                     record_dashboard_event(
                                         "BUY" if side == "buy" else "SELL",
                                         resize_name, resize_pos["code"],
-                                        "큰 입금: 추세전환 비중 확대" if side == "buy"
-                                        else "큰 출금: 추세전환 비중 축소",
+                                        core_state.get("rotation_resize_reason") or (
+                                            "큰 입금: 추세전환 비중 확대" if side == "buy"
+                                            else "큰 출금: 추세전환 비중 축소"
+                                        ),
                                         shares=filled, price=round(fill_price, 2),
                                     )
                                     dashboard_dirty = True
@@ -3813,6 +3815,7 @@ def run_trading_loop():
                                     print(f"[{now_str}] [CRITICAL] {reason}; 신규주문 중단", flush=True)
                 if resize_done:
                     core_state.pop("rotation_resize_pending", None)
+                    core_state.pop("rotation_resize_reason", None)
                     save_json(CORE_STATE_FILE, core_state)
 
             # 장 막판(진입 종료 후)에 남는 현금을 하루 한 번 대기자금 ETF에 넣는다.
