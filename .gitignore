@@ -23,3 +23,4 @@ core_state.json
 parking_state.json
 ai_orders.json
 ai_orders.json.tmp
+ai_proposals.jsonl
