@@ -262,5 +262,36 @@
     "strategy": "시장 ETF 3상태 추세전환",
     "entry_date": "2026-12-01",
     "days_held": 3
+  },
+  {
+    "timestamp": "2026-12-04 09:58:27",
+    "type": "BUY",
+    "name": "KODEX 200 (AI)",
+    "code": "069500",
+    "shares": 2,
+    "entry_price": 89250.0,
+    "signal_price": 89240.0,
+    "stop_loss_pct": 0.05,
+    "strategy": "AI 개입",
+    "reason": "증안펀드·외국인 6일 순매수·반도체 강세 계기. 10시 기준 시초가(88,475) 위 유지, 저점 -0.5% → 2주 기준 충족"
+  },
+  {
+    "timestamp": "2026-12-04 12:27:21",
+    "type": "SELL",
+    "name": "KODEX 200 (AI)",
+    "code": "069500",
+    "shares": 2,
+    "entry_price": 89250.0,
+    "exit_price": 84735.0,
+    "signal_price": 84745.0,
+    "price_source": "broker_execution",
+    "gross_return_pct": -5.06,
+    "net_return_pct": -5.18,
+    "cost_fee_krw": 220.0,
+    "net_profit_krw": -9250.0,
+    "reason": "동적 손절 (-5.0% ATR 보정)",
+    "strategy": "AI 개입",
+    "entry_date": "2026-12-04",
+    "days_held": 1
   }
 ]
