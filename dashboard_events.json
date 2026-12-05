@@ -1,0 +1,106 @@
+[
+  {
+    "type": "PARK",
+    "name": "TIGER CD금리투자KIS(합성)",
+    "code": "357870",
+    "reason": "남는 현금 대기자금 편입",
+    "timestamp": "2026-12-01T15:12:27",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "봇 프로세스 시작",
+    "timestamp": "2026-12-01T15:58:46",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-02T09:00:15",
+    "count": 1
+  },
+  {
+    "type": "SELL",
+    "name": "KODEX 인버스 추세",
+    "code": "114800",
+    "reason": "ETF 재해 손절 (-5.0%)",
+    "shares": 188,
+    "price": 1185.0,
+    "net_return_pct": -5.27,
+    "timestamp": "2026-12-03T13:39:36",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 0개)",
+    "timestamp": "2026-12-03T13:39:38",
+    "count": 1
+  },
+  {
+    "type": "PARK",
+    "name": "TIGER CD금리투자KIS(합성)",
+    "code": "357870",
+    "reason": "남는 현금 대기자금 편입",
+    "timestamp": "2026-12-03T15:12:28",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "AI 개입: 추세전환 신규 진입 2026-12-10까지 중단",
+    "timestamp": "2026-12-04T09:05:06",
+    "count": 1
+  },
+  {
+    "type": "BUY",
+    "name": "KODEX 200 (AI)",
+    "code": "069500",
+    "reason": "AI 개입 매수",
+    "shares": 2,
+    "price": 89250.0,
+    "timestamp": "2026-12-04T09:58:28",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-04T09:58:28",
+    "count": 1
+  },
+  {
+    "type": "SELL",
+    "name": "KODEX 200 (AI)",
+    "code": "069500",
+    "reason": "동적 손절 (-5.0% ATR 보정)",
+    "shares": 2,
+    "price": 84735.0,
+    "net_return_pct": -5.18,
+    "timestamp": "2026-12-04T12:27:22",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 0개)",
+    "timestamp": "2026-12-04T12:27:24",
+    "count": 1
+  },
+  {
+    "type": "PARK",
+    "name": "TIGER CD금리투자KIS(합성)",
+    "code": "357870",
+    "reason": "남는 현금 대기자금 편입",
+    "timestamp": "2026-12-04T15:12:11",
+    "count": 1
+  }
+]
