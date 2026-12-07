@@ -1094,16 +1094,23 @@ def holdings_changed(previous_snapshot, account):
     cur = {c: int(p.get("shares", 0)) for c, p in account.get("positions", {}).items()}
     return prev != cur
 
-def resolve_external_flow(api, risk_state, today_str, estimate, current_assets, traded=False):
+def resolve_external_flow(api, risk_state, today_str, estimate, current_assets, traded=False,
+                          now_ts=None):
     """잔고 추정 입출금을 증권사 입출금 내역으로 확인해 분배금·이자를 제외한다.
 
     - 내역 조회 실패 시 기존 추정치를 그대로 쓴다(이전 동작).
     - 같은 내역을 두 번 반영하지 않도록 처리한 내역 번호를 날짜별로 기억한다.
-    - 새 내역이 없는데 추정치가 계좌의 1%를 넘으면 추정치를 쓴다(반영 지연 대비).
+    - 새 내역 없이 잔고만 변하면 분배금 등 수익으로 두고, 그날 늦게 뜬 입금 내역은 그때 반영한다.
     """
+    if now_ts is None:
+        now_ts = time.time()
     # 매매가 있었던 회차는 잔고 추정이 0으로 나오므로 입출금 내역을 직접 확인한다.
+    # 내역 없이 잔고만 늘었던 날은 늦게 뜨는 입금을 잡도록 1분마다 내역을 다시 본다.
+    pending = risk_state.get("unconfirmed_flow") or {}
+    pending_today = pending.get("date") == today_str
     if not estimate and not traded:
-        return 0.0
+        if not pending_today or now_ts - float(pending.get("checked_at") or 0) < 60:
+            return 0.0
     flows = api.get_cash_flows(today_str) if hasattr(api, "get_cash_flows") else None
     if flows is None:
         return estimate
@@ -1114,8 +1121,15 @@ def resolve_external_flow(api, risk_state, today_str, estimate, current_assets, 
         f["amount"] for f in new
         if not any(word in f["memo"] for word in DISTRIBUTION_KEYWORDS)
     )
-    if not new and not traded and abs(estimate) > 0.01 * float(current_assets or 0):
-        return estimate
+    if not new and estimate:
+        # 잔고는 변했는데 입출금 내역이 없다: 내역에 안 잡히는 분배금·이자로 보고 수익으로 둔다.
+        # 실제 입금이 늦게 뜨면 그날 안에 위 재조회로 잡아 그때 보정한다.
+        risk_state["unconfirmed_flow"] = {"date": today_str, "checked_at": now_ts}
+    elif pending_today:
+        if new:
+            risk_state.pop("unconfirmed_flow", None)
+        else:
+            pending["checked_at"] = now_ts
     risk_state["seen_cash_flows"] = {
         "date": today_str, "ids": sorted(seen | {f["id"] for f in new}),
     }

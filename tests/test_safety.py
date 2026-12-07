@@ -1459,6 +1459,33 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(resolve_external_flow(Api(None), {}, "2026-12-02", 7000, 400000), 7000)
         self.assertEqual(resolve_external_flow(Api(flows), {}, "2026-12-02", 0, 400000), 0)
 
+    def test_unlisted_large_distribution_is_profit_and_late_deposit_is_caught(self):
+        class Api:
+            def __init__(self):
+                self.flows, self.calls = [], 0
+            def get_cash_flows(self, date):
+                self.calls += 1
+                return self.flows
+        api, state = Api(), {}
+        # 내역에 없는 큰 분배금(계좌 2%)은 입금이 아니라 수익이다.
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-02", 8000, 400000, now_ts=1000), 0)
+        # 1분 안에는 다시 조회하지 않는다.
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-02", 0, 400000, now_ts=1030), 0)
+        self.assertEqual(api.calls, 1)
+        # 내역이 계속 없으면 수익 그대로.
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-02", 0, 400000, now_ts=1070), 0)
+        self.assertEqual(api.calls, 2)
+        # 늦게 뜬 실제 입금은 그때 반영하고 재조회를 끝낸다.
+        api.flows = [{"id": "5", "amount": 8000, "memo": "이체입금(지급결제) 입금"}]
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-02", 0, 400000, now_ts=1140), 8000)
+        self.assertNotIn("unconfirmed_flow", state)
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-02", 0, 400000, now_ts=1300), 0)
+        self.assertEqual(api.calls, 3)
+        # 다음 날로 넘어가면 재조회하지 않는다.
+        state["unconfirmed_flow"] = {"date": "2026-12-02", "checked_at": 0}
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-03", 0, 400000, now_ts=9999), 0)
+        self.assertEqual(api.calls, 3)
+
     def test_inverse_rotation_alloc_is_capped(self):
         self.assertEqual(rotation_alloc_pct("114800"), 0.15)
         self.assertEqual(rotation_alloc_pct("069500"), 0.40)
