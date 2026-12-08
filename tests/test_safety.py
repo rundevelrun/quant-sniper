@@ -1692,7 +1692,7 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(bot.dashboard_hero_lines({}), [])
         dated = bot.dashboard_hero_lines({"twr_return_pct": 1.0, "twr_start_date": "2026-11-20"})
         self.assertIn("전략 수익률 +1.00%</h1>", dated[0])
-        self.assertIn("수익률(TWR) · 2026.11.20 첫 매수부터</sub>", dated[1])
+        self.assertIn("수익률(TWR) · 2026.11.20 첫 매수부터</b></sub>", dated[1])
         state = {}
         bot.initialize_cumulative_metrics(state, 500000)
         self.assertEqual(len(state["twr_start_date"]), 10)

@@ -261,7 +261,7 @@ def dashboard_hero_lines(context):
         sub += f" · 고점 대비 {-abs(float(drawdown)):.2f}%"
     return [
         f'<h1 align="center">{icon} 전략 수익률 {fmt(twr)}</h1>',
-        f'<p align="center">{sub}<br><sub>입출금 영향을 뺀 수익률(TWR){since}</sub></p>',
+        f'<p align="center">{sub}<br><sub><b>입출금 영향을 뺀 수익률(TWR){since}</b></sub></p>',
         "",
     ]
 
