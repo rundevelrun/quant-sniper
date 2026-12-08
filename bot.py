@@ -1116,11 +1116,18 @@ def resolve_external_flow(api, risk_state, today_str, estimate, current_assets, 
     if not estimate and not traded:
         if not pending_today or now_ts - float(pending.get("checked_at") or 0) < 60:
             return 0.0
-    flows = api.get_cash_flows(today_str) if hasattr(api, "get_cash_flows") else None
+    # 장 마감 뒤·밤사이 입금은 전날 날짜로 찍히므로 마지막으로 내역을 본 날부터 조회한다.
+    # 처리한 내역 번호는 날짜가 바뀌어도 유지해 같은 입금을 두 번 세지 않는다.
+    seen_state = risk_state.get("seen_cash_flows") or {}
+    start = seen_state.get("since") or (
+        datetime.date.fromisoformat(today_str) - datetime.timedelta(days=4)
+    ).isoformat()
+    flows = (
+        api.get_cash_flows(today_str, start) if hasattr(api, "get_cash_flows") else None
+    )
     if flows is None:
         return estimate
-    seen_state = risk_state.get("seen_cash_flows") or {}
-    seen = set(seen_state.get("ids", [])) if seen_state.get("date") == today_str else set()
+    seen = set(seen_state.get("ids", []))
     new = [f for f in flows if f["id"] not in seen]
     external = sum(
         f["amount"] for f in new
@@ -1135,8 +1142,12 @@ def resolve_external_flow(api, risk_state, today_str, estimate, current_assets, 
             risk_state.pop("unconfirmed_flow", None)
         else:
             pending["checked_at"] = now_ts
+    start_key = start.replace("-", "")
     risk_state["seen_cash_flows"] = {
-        "date": today_str, "ids": sorted(seen | {f["id"] for f in new}),
+        "since": today_str,
+        "ids": sorted(
+            i for i in seen | {f["id"] for f in new} if i[:8] >= start_key
+        ),
     }
     return float(external)
 

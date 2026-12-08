@@ -1444,17 +1444,17 @@ class SafetyTests(unittest.TestCase):
         class Api:
             def __init__(self, flows):
                 self.flows = flows
-            def get_cash_flows(self, date):
+            def get_cash_flows(self, date, start=None):
                 return self.flows
-        flows = [{"id": "1", "amount": 50000, "memo": "이체입금"},
-                 {"id": "2", "amount": 120, "memo": "배당금입금"}]
+        flows = [{"id": "20261201-1", "amount": 50000, "memo": "이체입금"},
+                 {"id": "20261201-2", "amount": 120, "memo": "배당금입금"}]
         state = {}
         self.assertEqual(resolve_external_flow(Api(flows), state, "2026-12-01", 50120, 400000), 50000)
         # 같은 날 다시 조회해도 이미 반영한 내역은 다시 세지 않는다.
         self.assertEqual(resolve_external_flow(Api(flows), state, "2026-12-01", 120, 400000), 0)
         # 분배금만 들어온 날은 외부 입금이 아니다.
         self.assertEqual(resolve_external_flow(
-            Api([{"id": "9", "amount": 300, "memo": "분배금입금"}]), {}, "2026-12-02", 300, 400000), 0)
+            Api([{"id": "20261202-9", "amount": 300, "memo": "분배금입금"}]), {}, "2026-12-02", 300, 400000), 0)
         # 조회 실패 시 기존 추정치를 쓴다.
         self.assertEqual(resolve_external_flow(Api(None), {}, "2026-12-02", 7000, 400000), 7000)
         self.assertEqual(resolve_external_flow(Api(flows), {}, "2026-12-02", 0, 400000), 0)
@@ -1463,7 +1463,7 @@ class SafetyTests(unittest.TestCase):
         class Api:
             def __init__(self):
                 self.flows, self.calls = [], 0
-            def get_cash_flows(self, date):
+            def get_cash_flows(self, date, start=None):
                 self.calls += 1
                 return self.flows
         api, state = Api(), {}
@@ -1476,7 +1476,7 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(resolve_external_flow(api, state, "2026-12-02", 0, 400000, now_ts=1070), 0)
         self.assertEqual(api.calls, 2)
         # 늦게 뜬 실제 입금은 그때 반영하고 재조회를 끝낸다.
-        api.flows = [{"id": "5", "amount": 8000, "memo": "이체입금(지급결제) 입금"}]
+        api.flows = [{"id": "20261202-5", "amount": 8000, "memo": "이체입금(지급결제) 입금"}]
         self.assertEqual(resolve_external_flow(api, state, "2026-12-02", 0, 400000, now_ts=1140), 8000)
         self.assertNotIn("unconfirmed_flow", state)
         self.assertEqual(resolve_external_flow(api, state, "2026-12-02", 0, 400000, now_ts=1300), 0)
@@ -1485,6 +1485,21 @@ class SafetyTests(unittest.TestCase):
         state["unconfirmed_flow"] = {"date": "2026-12-02", "checked_at": 0}
         self.assertEqual(resolve_external_flow(api, state, "2026-12-03", 0, 400000, now_ts=9999), 0)
         self.assertEqual(api.calls, 3)
+
+    def test_overnight_deposit_dated_yesterday_is_caught_once(self):
+        class Api:
+            def __init__(self):
+                self.ranges = []
+            def get_cash_flows(self, date, start=None):
+                self.ranges.append((start, date))
+                return [{"id": "20261207-1-200000", "amount": 21013, "memo": "이체입금(지급결제) 입금"}]
+        api, state = Api(), {"seen_cash_flows": {"date": "2026-12-08", "ids": []}}
+        # 어제 밤 입금이 오늘 아침 잔고 증가로 잡히면 어제 날짜 내역까지 보고 입금으로 처리한다.
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-08", 21013, 600000), 21013)
+        self.assertEqual(api.ranges[0], ("2026-12-04", "2026-12-08"))
+        # 다음 날 다시 보여도 이미 처리한 내역이라 다시 세지 않는다.
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-09", 0, 600000, traded=True), 0)
+        self.assertEqual(api.ranges[1], ("2026-12-08", "2026-12-09"))
 
     def test_inverse_rotation_alloc_is_capped(self):
         self.assertEqual(rotation_alloc_pct("114800"), 0.15)
@@ -1558,8 +1573,8 @@ class SafetyTests(unittest.TestCase):
 
     def test_deposit_during_trade_is_caught_from_history(self):
         class Api:
-            def get_cash_flows(self, date):
-                return [{"id": "7", "amount": 30000, "memo": "이체입금"}]
+            def get_cash_flows(self, date, start=None):
+                return [{"id": "20261201-7", "amount": 30000, "memo": "이체입금"}]
         prev = {"positions": {"114800": {"shares": 69}}}
         after_trade = {"positions": {"114800": {"shares": 0}}}
         self.assertTrue(holdings_changed(prev, after_trade))
