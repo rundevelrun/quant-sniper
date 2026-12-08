@@ -248,6 +248,10 @@ def dashboard_hero_lines(context):
         return []
     fmt = lambda v: f"{float(v):+.2f}%" if v is not None else "-"
     icon = "📈" if float(twr) >= 0 else "📉"
+    start = str(context.get("twr_start_date") or "")
+    since = ""
+    if len(start) == 10:
+        since = f" · {start.replace('-', '.')} 첫 매수부터"
     sub = " · ".join(
         f"{label} {fmt(context.get(key))}"
         for label, key in (("오늘", "daily_return_pct"), ("누적", "cumulative_return_pct"))
@@ -257,7 +261,7 @@ def dashboard_hero_lines(context):
         sub += f" · 고점 대비 {-abs(float(drawdown)):.2f}%"
     return [
         f'<h1 align="center">{icon} 전략 수익률 {fmt(twr)}</h1>',
-        f'<p align="center">{sub}<br><sub>입출금 영향을 뺀 수익률(TWR)</sub></p>',
+        f'<p align="center">{sub}<br><sub>입출금 영향을 뺀 수익률(TWR){since}</sub></p>',
         "",
     ]
 
@@ -320,7 +324,7 @@ RESTORABLE_DASHBOARD_KEYS = (
     "etf_rotation", "sector_etf", "market_regimes", "market_favorable",
     "core", "parking", "tradeability", "universe_date", "universe_source",
     "universe_count", "universe_symbols", "stock_entry_block_reason",
-    "daily_return_pct", "cumulative_return_pct", "twr_return_pct",
+    "daily_return_pct", "cumulative_return_pct", "twr_return_pct", "twr_start_date",
     "account_drawdown_pct", "last_account_sync", "last_external_flow",
 )
 
@@ -809,6 +813,7 @@ def build_dashboard_state(status, detail, positions, realtime, render_context, n
         "daily_return_pct": render_context.get("daily_return_pct"),
         "cumulative_return_pct": render_context.get("cumulative_return_pct"),
         "twr_return_pct": render_context.get("twr_return_pct"),
+        "twr_start_date": render_context.get("twr_start_date"),
         "entry_size_multiplier": render_context.get("entry_size_multiplier", 1.0),
         "last_external_flow": render_context.get("last_external_flow"),
         "universe_date": render_context.get("universe_date"),
@@ -1167,7 +1172,7 @@ def estimate_external_cash_flow(previous_snapshot, account):
 
 CUMULATIVE_RISK_FIELDS = (
     "total_net_capital", "twr_factor", "twr_period_start_assets",
-    "cumulative_return_pct", "twr_return_pct",
+    "cumulative_return_pct", "twr_return_pct", "twr_start_date",
 )
 
 def preserve_cumulative_risk_fields(risk_state):
@@ -1206,6 +1211,9 @@ def initialize_cumulative_metrics(risk_state, current_assets, realized_net_profi
     if period_start <= 0:
         risk_state["twr_period_start_assets"] = current_assets
         period_start = current_assets
+        changed = True
+    if not risk_state.get("twr_start_date"):
+        risk_state["twr_start_date"] = datetime.date.today().isoformat()
         changed = True
     if risk_state.get("twr_factor") is None:
         risk_state["twr_factor"] = (
@@ -1280,6 +1288,7 @@ def update_cumulative_account_metrics(risk_state, current_assets, realized_net_p
     return {
         "cumulative_return_pct": risk_state["cumulative_return_pct"],
         "twr_return_pct": risk_state["twr_return_pct"],
+        "twr_start_date": risk_state.get("twr_start_date"),
     }
 
 def restore_daily_account_metrics(api, risk_state, today_str):
@@ -1303,6 +1312,7 @@ def restore_daily_account_metrics(api, risk_state, today_str):
             ),
             "cumulative_return_pct": float(saved_cumulative),
             "twr_return_pct": float(saved_twr),
+            "twr_start_date": risk_state.get("twr_start_date"),
         }, False
 
     account = api.get_account_snapshot()

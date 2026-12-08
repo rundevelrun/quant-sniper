@@ -1690,6 +1690,13 @@ class SafetyTests(unittest.TestCase):
         self.assertIn("📉 전략 수익률 -1.23%", lines[0])
         self.assertIn("오늘 +0.50% · 누적 - · 고점 대비 -2.00%", lines[1])
         self.assertEqual(bot.dashboard_hero_lines({}), [])
+        dated = bot.dashboard_hero_lines({"twr_return_pct": 1.0, "twr_start_date": "2026-11-20"})
+        self.assertIn("전략 수익률 +1.00%</h1>", dated[0])
+        self.assertIn("수익률(TWR) · 2026.11.20 첫 매수부터</sub>", dated[1])
+        state = {}
+        bot.initialize_cumulative_metrics(state, 500000)
+        self.assertEqual(len(state["twr_start_date"]), 10)
+        self.assertIn("twr_start_date", bot.preserve_cumulative_risk_fields(state))
 
 
     def test_cash_balance_uses_100pct_margin_orderable_amount(self):
