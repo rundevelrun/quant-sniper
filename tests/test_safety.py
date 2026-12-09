@@ -1713,6 +1713,18 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(len(state["twr_start_date"]), 10)
         self.assertIn("twr_start_date", bot.preserve_cumulative_risk_fields(state))
 
+    def test_midnight_reset_keeps_seen_deposit_so_it_is_not_recounted(self):
+        import bot
+        class Api:
+            def get_cash_flows(self, date, start=None):
+                return [{"id": "20261207-3", "amount": 21013, "memo": "입금"}]
+        state = {"total_net_capital": 600000}
+        self.assertEqual(bot.resolve_external_flow(Api(), state, "2026-12-08", 21013, 600000), 21013)
+        reset = {"date": "2026-12-10", **bot.preserve_cumulative_risk_fields(state)}
+        self.assertEqual(
+            bot.resolve_external_flow(Api(), reset, "2026-12-10", 0, 600000, traded=True), 0.0
+        )
+
 
     def test_cash_balance_uses_100pct_margin_orderable_amount(self):
         import io

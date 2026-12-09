@@ -1184,6 +1184,8 @@ def estimate_external_cash_flow(previous_snapshot, account):
 CUMULATIVE_RISK_FIELDS = (
     "total_net_capital", "twr_factor", "twr_period_start_assets",
     "cumulative_return_pct", "twr_return_pct", "twr_start_date",
+    # 처리한 입출금 내역 번호: 날짜가 바뀌어도 남아야 전날 입금을 다시 세지 않는다.
+    "seen_cash_flows",
 )
 
 def preserve_cumulative_risk_fields(risk_state):
