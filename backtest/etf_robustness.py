@@ -32,8 +32,11 @@ def prepare(start="2017-01-02"):
 
 
 def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
-             margin=0.02, stop=0.05, alloc=0.5, assets=None, size_fn=None, cash_rate=0.0, log=None, cooldown=0, reenter=None, fast_exit=None, pullback=None, pullback_assets=None, elig_fn=None):
+             margin=0.02, stop=0.05, alloc=0.5, assets=None, size_fn=None, cash_rate=0.0, log=None, cooldown=0, reenter=None, fast_exit=None, pullback=None, pullback_assets=None, elig_fn=None,
+             lock=None, lock_assets=None):
     """reenter: 손절한 날 종가에 다시 진입 — 'any'(같은 종목 포함) / 'other'(다른 1등 종목일 때만)."""
+    """lock=(trigger, level[, trail_gap]): 전일까지 고가가 진입가×(1+trigger) 이상이면
+    손절선을 진입가×(1+level)로 올린다. trail_gap이 있으면 고점×(1-gap)과 큰 쪽. lock_assets로 대상 제한."""
     """size_fn(code, i)가 주어지면 종목별 투입 비율(0~1)을 그 값으로 쓴다. cash_rate: 미투입 현금 연이율."""
     assets = assets or list(arr)
     need = max(ma + slope, long + 1)
@@ -42,6 +45,7 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
     valid_idx = {c: np.flatnonzero(~np.isnan(closes[c])) for c in assets}
     equity, held, entry, shares_value = 1.0, None, 0.0, 0.0
     entry_i = 0
+    peak = 0.0
     blocked = {}  # 손절된 종목 → 재진입 가능 인덱스
     cash = 1.0
     units = 0.0
@@ -90,6 +94,10 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
                     px = o
                 elif stop is not None:
                     sp = entry * (1 - stop)
+                    if lock and (lock_assets is None or held in lock_assets) and peak >= entry * (1 + lock[0]):
+                        sp = max(sp, entry * (1 + lock[1]))
+                        if len(lock) > 2:
+                            sp = max(sp, peak * (1 - lock[2]))
                     if o <= sp:
                         px = o
                     elif lo <= sp:
@@ -118,6 +126,7 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
                 cost_basis = invest
                 cash -= invest
                 held, entry, entry_i = target, c_, i
+                peak = c_
         if held is None and target and not exited:
             o = arr[target]["Open"][i]
             vi = valid_idx[target]
@@ -129,6 +138,9 @@ def simulate(dates, arr, start_i, ma=60, band=0.01, slope=5, short=60, long=120,
                 cost_basis = invest
                 cash -= invest
                 held, entry, entry_i = target, o, i
+                peak = o
+        if held and not np.isnan(arr[held]["High"][i]):
+            peak = max(peak, arr[held]["High"][i])  # 다음 날부터 보호선 판단에 쓴다(보수적)
         value = cash
         if held:
             c_ = arr[held]["Close"][i]
