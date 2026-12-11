@@ -1713,6 +1713,21 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(len(state["twr_start_date"]), 10)
         self.assertIn("twr_start_date", bot.preserve_cumulative_risk_fields(state))
 
+    def test_realtime_feed_reconnects_when_silent_during_market_hours(self):
+        import datetime
+        from kiwoom_realtime import feed_is_stale
+        open_time = datetime.datetime(2026, 12, 11, 9, 3)
+        ts = open_time.timestamp()
+        # 밤새 연결만 살아 있고 체결이 멈춘 경우
+        self.assertTrue(feed_is_stale(open_time, ts - 3600 * 17, ts - 3600 * 24))
+        self.assertFalse(feed_is_stale(open_time, ts - 10, ts - 3600))
+        # 방금 다시 접속했으면 첫 체결을 기다린다
+        self.assertFalse(feed_is_stale(open_time, 0, ts - 30))
+        # 장 시작 직후 1분·장외·주말은 끊김으로 보지 않는다
+        self.assertFalse(feed_is_stale(datetime.datetime(2026, 12, 11, 9, 0, 30), 0, 0))
+        self.assertFalse(feed_is_stale(datetime.datetime(2026, 12, 11, 16, 0), 0, 0))
+        self.assertFalse(feed_is_stale(datetime.datetime(2026, 12, 12, 10, 0), 0, 0))
+
     def test_midnight_reset_keeps_seen_deposit_so_it_is_not_recounted(self):
         import bot
         class Api:

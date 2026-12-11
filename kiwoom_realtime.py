@@ -9,6 +9,23 @@ import time
 from websockets import connect
 
 
+STALE_FEED_SECONDS = 60
+
+
+def feed_is_stale(now, last_data_at, connected_at, limit=STALE_FEED_SECONDS):
+    """정규장인데 체결이 limit초 넘게 안 들어오면 끊긴 연결로 본다.
+
+    밤새 열린 웹소켓은 닫히지 않고 조용히 멈출 수 있다(12/11 장 시작 때 실제 발생).
+    그러면 봇이 장이 안 열린 줄 알고 손절 감시를 멈추므로 다시 접속해야 한다.
+    """
+    if now.weekday() >= 5:
+        return False
+    minutes = now.hour * 60 + now.minute
+    if not 9 * 60 + 1 <= minutes < 15 * 60 + 30:
+        return False
+    return now.timestamp() - max(last_data_at or 0, connected_at or 0) > limit
+
+
 class KiwoomRealtimeFeed:
     def __init__(self, token_provider, token_invalidator=None):
         self.token_provider = token_provider
@@ -84,6 +101,8 @@ class KiwoomRealtimeFeed:
                 self._connected = True
                 self._last_error = ""
                 generation = -1
+            connected_at = time.time()
+            last_data_at = 0.0
 
             while True:
                 with self._lock:
@@ -98,6 +117,8 @@ class KiwoomRealtimeFeed:
                 try:
                     raw = await asyncio.wait_for(websocket.recv(), timeout=2)
                 except TimeoutError:
+                    if feed_is_stale(datetime.datetime.now(), last_data_at, connected_at):
+                        raise RuntimeError("realtime feed stale during market hours")
                     continue
                 message = json.loads(raw)
                 if str(message.get("trnm", "")).upper() == "PING":
@@ -107,6 +128,7 @@ class KiwoomRealtimeFeed:
                     raise RuntimeError(message.get("return_msg", "realtime registration failed"))
                 if message.get("trnm") != "REAL":
                     continue
+                last_data_at = time.time()
                 for record in message.get("data", []):
                     if record.get("type") != "0B":
                         continue
