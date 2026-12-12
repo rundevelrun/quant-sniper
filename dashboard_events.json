@@ -1,0 +1,90 @@
+[
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "봇 프로세스 시작",
+    "timestamp": "2026-12-10T08:41:44",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-10T09:00:23",
+    "count": 1
+  },
+  {
+    "type": "RISK",
+    "name": "",
+    "code": "",
+    "reason": "계좌 조회 실패: HTTP Error 502: Bad Gateway",
+    "timestamp": "2026-12-10T14:50:33",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-10T14:51:05",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "봇 프로세스 시작",
+    "timestamp": "2026-12-11T09:04:13",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-11T09:04:28",
+    "count": 1
+  },
+  {
+    "type": "RISK",
+    "name": "",
+    "code": "",
+    "reason": "계좌 조회 실패: HTTP Error 502: Bad Gateway",
+    "timestamp": "2026-12-11T09:10:40",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-11T09:11:13",
+    "count": 1
+  },
+  {
+    "type": "RISK",
+    "name": "",
+    "code": "",
+    "reason": "계좌 조회 실패: [Errno 104] Connection reset by peer",
+    "timestamp": "2026-12-11T09:23:08",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-11T09:23:40",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "봇 프로세스 시작",
+    "timestamp": "2026-12-11T15:36:10",
+    "count": 1
+  }
+]

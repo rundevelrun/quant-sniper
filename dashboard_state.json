@@ -1,0 +1,327 @@
+{
+  "timestamp": "2026-12-12 22:30:19",
+  "status": "running",
+  "detail": "정규장 운영 시간 외",
+  "is_market_open": false,
+  "position_count": 1,
+  "positions": [
+    {
+      "name": "KODEX 인버스 추세",
+      "code": "114800",
+      "shares": 68,
+      "buy_price": 1247.0,
+      "current_price": 1310.0,
+      "return_pct": 5.05,
+      "trailing_active": false,
+      "days_held": 5
+    }
+  ],
+  "websocket_connected": true,
+  "websocket_error": "",
+  "last_quote_at": "2026-12-11 15:59:34",
+  "last_account_sync": "2026-12-11 15:19:58",
+  "last_loop_at": null,
+  "running_commit": "be9393c",
+  "entry_allowed": false,
+  "stock_entry_block_reason": "개별주 전략 비활성화(보유분만 청산 감시)",
+  "parking": {
+    "name": "TIGER CD금리투자KIS(합성)",
+    "code": "357870",
+    "weight_pct": 29.7,
+    "return_pct": 0.06
+  },
+  "core": {
+    "enabled": true,
+    "last_rebalance_month": "2026-12",
+    "assets": [
+      {
+        "name": "KODEX 고배당주",
+        "code": "279530",
+        "held": true,
+        "days_held": 9,
+        "target_pct": 3.8,
+        "weight_pct": 2.7,
+        "return_pct": -0.47
+      },
+      {
+        "name": "TIGER 미국배당다우존스",
+        "code": "458730",
+        "held": true,
+        "days_held": 11,
+        "target_pct": 3.8,
+        "weight_pct": 2.5,
+        "return_pct": -3.46
+      },
+      {
+        "name": "ACE 미국나스닥100",
+        "code": "367380",
+        "held": true,
+        "days_held": 12,
+        "target_pct": 7.5,
+        "weight_pct": 8.8,
+        "return_pct": -3.7
+      },
+      {
+        "name": "ACE 국고채10년",
+        "code": "365780",
+        "held": true,
+        "days_held": 12,
+        "target_pct": 20.0,
+        "weight_pct": 14.9,
+        "return_pct": 0.95
+      },
+      {
+        "name": "TIGER 골드선물(H)",
+        "code": "319640",
+        "held": true,
+        "days_held": 12,
+        "target_pct": 7.5,
+        "weight_pct": 7.2,
+        "return_pct": 1.73
+      },
+      {
+        "name": "TIGER 미국달러단기채권액티브",
+        "code": "329750",
+        "held": true,
+        "days_held": 12,
+        "target_pct": 7.5,
+        "weight_pct": 8.4,
+        "return_pct": -1.19
+      }
+    ]
+  },
+  "account_drawdown_pct": 3.880631551845231,
+  "daily_return_pct": 0.5086357316175468,
+  "cumulative_return_pct": -2.0193,
+  "twr_return_pct": -1.3458,
+  "twr_start_date": "2026-11-20",
+  "entry_size_multiplier": 1.0,
+  "last_external_flow": {
+    "timestamp": "2026-12-08 12:58:08",
+    "amount": 21013.0
+  },
+  "universe_date": "2026-11-27",
+  "universe_source": "kiwoom_previous_day_rsi_vbo_mixed",
+  "universe_count": 0,
+  "universe_symbols": [],
+  "tradeability": [],
+  "market_favorable": false,
+  "market_regimes": {
+    "KOSPI": false,
+    "KOSDAQ": false
+  },
+  "signal_statuses": [],
+  "signal_diagnostics": [],
+  "raw_signal_count": 0,
+  "confirming_signal_count": 0,
+  "confirmed_signal_count": 0,
+  "mim_state": {},
+  "etf_rotation": {
+    "enabled": true,
+    "regime": "asset",
+    "target_code": "114800",
+    "held": true,
+    "name": "KODEX 인버스",
+    "previous_close": 1232.0,
+    "ma": 1188.2,
+    "ma_5d_ago": 1166.5,
+    "short_return_pct": 22.95,
+    "long_return_pct": 38.12,
+    "score": 0.3205159188349758,
+    "score_pct": 32.05,
+    "eligible": true,
+    "reason": "전일 확정 3/6개월 모멘텀 40/60%·60일선 +1%·교체 완충 2%p",
+    "target_name": "KODEX 인버스",
+    "assets": {
+      "069500": {
+        "name": "KODEX 200",
+        "previous_close": 83695.0,
+        "ma": 91191.63333333333,
+        "ma_5d_ago": 93538.03333333334,
+        "short_return_pct": -23.46,
+        "long_return_pct": -40.88,
+        "score": -0.3391270799582476,
+        "score_pct": -33.91,
+        "eligible": false,
+        "reason": "60일선 +1%·상승 기울기·3/6개월 모멘텀"
+      },
+      "229200": {
+        "name": "KODEX 코스닥150",
+        "previous_close": 11835.0,
+        "ma": 12584.416666666666,
+        "ma_5d_ago": 12776.666666666666,
+        "short_return_pct": -14.49,
+        "long_return_pct": -35.03,
+        "score": -0.26810444133098715,
+        "score_pct": -26.81,
+        "eligible": false,
+        "reason": "60일선 +1%·상승 기울기·3/6개월 모멘텀"
+      },
+      "379800": {
+        "name": "KODEX 미국S&P500",
+        "previous_close": 21420.0,
+        "ma": 22727.766666666666,
+        "ma_5d_ago": 22859.4,
+        "short_return_pct": -6.94,
+        "long_return_pct": -16.02,
+        "score": -0.12389171463348055,
+        "score_pct": -12.39,
+        "eligible": false,
+        "reason": "60일선 +1%·상승 기울기·3/6개월 모멘텀"
+      },
+      "379810": {
+        "name": "KODEX 미국나스닥100",
+        "previous_close": 23165.0,
+        "ma": 25325.566666666666,
+        "ma_5d_ago": 25564.433333333334,
+        "short_return_pct": -10.71,
+        "long_return_pct": -23.04,
+        "score": -0.18112977833354646,
+        "score_pct": -18.11,
+        "eligible": false,
+        "reason": "60일선 +1%·상승 기울기·3/6개월 모멘텀"
+      },
+      "132030": {
+        "name": "KODEX 골드선물(H)",
+        "previous_close": 21020.0,
+        "ma": 22310.583333333332,
+        "ma_5d_ago": 22624.083333333332,
+        "short_return_pct": -13.78,
+        "long_return_pct": -13.89,
+        "score": -0.13845365893495015,
+        "score_pct": -13.85,
+        "eligible": false,
+        "reason": "60일선 +1%·상승 기울기·3/6개월 모멘텀"
+      },
+      "114260": {
+        "name": "KODEX 국고채3년",
+        "previous_close": 62905.0,
+        "ma": 62324.333333333336,
+        "ma_5d_ago": 62235.166666666664,
+        "short_return_pct": 2.14,
+        "long_return_pct": 2.15,
+        "score": 0.021483552004199512,
+        "score_pct": 2.15,
+        "eligible": false,
+        "reason": "60일선 +1%·상승 기울기·3/6개월 모멘텀"
+      },
+      "261240": {
+        "name": "KODEX 미국달러선물",
+        "previous_close": 13760.0,
+        "ma": 13910.416666666666,
+        "ma_5d_ago": 13920.583333333334,
+        "short_return_pct": -1.11,
+        "long_return_pct": -11.45,
+        "score": -0.07318149215382413,
+        "score_pct": -7.32,
+        "eligible": false,
+        "reason": "60일선 +1%·상승 기울기·3/6개월 모멘텀"
+      },
+      "114800": {
+        "name": "KODEX 인버스",
+        "previous_close": 1232.0,
+        "ma": 1188.2,
+        "ma_5d_ago": 1166.5,
+        "short_return_pct": 22.95,
+        "long_return_pct": 38.12,
+        "score": 0.3205159188349758,
+        "score_pct": 32.05,
+        "eligible": true,
+        "reason": "60일선 +1%·상승 기울기·3/6개월 모멘텀"
+      }
+    },
+    "traded_today": false,
+    "entry_gap_pct": 6.33,
+    "entry_gap_blocked": false
+  },
+  "sector_etf": {
+    "enabled": false,
+    "regime": "cash",
+    "target_code": null,
+    "held": false,
+    "reason": "시장보다 강한 상승 섹터 없음",
+    "assets": {
+      "091160": {
+        "name": "KODEX 반도체",
+        "previous_close": 91625.0,
+        "ma": 110292.0,
+        "ma_5d_ago": 113762.08333333333,
+        "short_return_pct": -7.78,
+        "long_return_pct": -28.92,
+        "relative_strength_pct": -7.13,
+        "score": -0.2046273229592313,
+        "score_pct": -20.46,
+        "eligible": false,
+        "reason": "60일선 상승·1/3개월 양수·KODEX 200 대비 강세"
+      },
+      "305720": {
+        "name": "KODEX 2차전지산업",
+        "previous_close": 13235.0,
+        "ma": 13597.333333333334,
+        "ma_5d_ago": 13786.833333333334,
+        "short_return_pct": 2.92,
+        "long_return_pct": -11.14,
+        "relative_strength_pct": 3.56,
+        "score": -0.05520400188567243,
+        "score_pct": -5.52,
+        "eligible": false,
+        "reason": "60일선 상승·1/3개월 양수·KODEX 200 대비 강세"
+      },
+      "244580": {
+        "name": "KODEX 바이오",
+        "previous_close": 7995.0,
+        "ma": 7610.666666666667,
+        "ma_5d_ago": 7627.416666666667,
+        "short_return_pct": 9.45,
+        "long_return_pct": 1.07,
+        "relative_strength_pct": 10.09,
+        "score": 0.04422987562854184,
+        "score_pct": 4.42,
+        "eligible": false,
+        "reason": "60일선 상승·1/3개월 양수·KODEX 200 대비 강세"
+      },
+      "091170": {
+        "name": "KODEX 은행",
+        "previous_close": 14840.0,
+        "ma": 14887.066666666668,
+        "ma_5d_ago": 15027.9,
+        "short_return_pct": 3.49,
+        "long_return_pct": -10.68,
+        "relative_strength_pct": 4.13,
+        "score": -0.05015170459386442,
+        "score_pct": -5.02,
+        "eligible": false,
+        "reason": "60일선 상승·1/3개월 양수·KODEX 200 대비 강세"
+      },
+      "091180": {
+        "name": "KODEX 자동차",
+        "previous_close": 23485.0,
+        "ma": 23335.966666666667,
+        "ma_5d_ago": 23703.066666666666,
+        "short_return_pct": 6.92,
+        "long_return_pct": -12.89,
+        "relative_strength_pct": 7.57,
+        "score": -0.049637007278346204,
+        "score_pct": -4.96,
+        "eligible": false,
+        "reason": "60일선 상승·1/3개월 양수·KODEX 200 대비 강세"
+      },
+      "445290": {
+        "name": "KODEX 로봇액티브",
+        "previous_close": 29490.0,
+        "ma": 27229.133333333335,
+        "ma_5d_ago": 27495.216666666667,
+        "short_return_pct": 20.15,
+        "long_return_pct": -5.22,
+        "relative_strength_pct": 20.79,
+        "score": 0.049269585546749636,
+        "score_pct": 4.93,
+        "eligible": false,
+        "reason": "60일선 상승·1/3개월 양수·KODEX 200 대비 강세"
+      }
+    },
+    "traded_today": false,
+    "entry_gap_pct": null,
+    "entry_gap_blocked": false
+  }
+}
