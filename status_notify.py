@@ -6,6 +6,7 @@
 - info: 체결(매수·매도) — 체결은 드물고 사람이 알아야 하는 결과라 무음 알림으로 보낸다
 알림 실패는 봇 동작에 영향을 주지 않는다.
 """
+import json
 import os
 import subprocess
 
@@ -39,8 +40,9 @@ def _pct(value):
 
 
 def status_line(market_open, positions, context, net_capital, halted, halt_reason=""):
-    """정기 보고 한 줄: [장중] 인버스 68주 +9.46% · 오늘 +0.59% · TWR -0.47% · 원금 634,039원"""
-    parts = ["[장중]" if market_open else "[장외]"]
+    """정기 보고 한 줄, 항목은 " · "로 나눈다:
+    장중 · 인버스 68주 +9.46% · 오늘 +0.59% · TWR -0.47% · 원금 634,039원"""
+    parts = ["장중" if market_open else "장외"]
     held = []
     for name, pos in (positions or {}).items():
         buy = float(pos.get("buy_price") or 0)
@@ -48,15 +50,24 @@ def status_line(market_open, positions, context, net_capital, halted, halt_reaso
         ret = _pct((last / buy - 1) * 100) if buy and last else "-"
         short = str(name).replace("KODEX ", "").replace(" 추세", "")
         held.append(f"{short} {int(pos.get('shares') or 0)}주 {ret}")
-    parts.append(", ".join(held) if held else "추세 포지션 없음")
-    line = " ".join(parts)
-    line += f" · 오늘 {_pct(context.get('daily_return_pct'))}"
-    line += f" · TWR {_pct(context.get('twr_return_pct'))}"
+    parts.extend(held or ["추세 포지션 없음"])
+    parts.append(f"오늘 {_pct(context.get('daily_return_pct'))}")
+    parts.append(f"TWR {_pct(context.get('twr_return_pct'))}")
     if net_capital:
-        line += f" · 원금 {float(net_capital):,.0f}원"
+        parts.append(f"원금 {float(net_capital):,.0f}원")
     if halted:
-        line += f" · 신규주문 중단({halt_reason or '사유 확인 필요'})"
-    return line
+        parts.append(f"신규주문 중단({halt_reason or '사유 확인 필요'})")
+    return " · ".join(parts)
+
+
+def status_args(line, state="ok", details=None):
+    """정상은 한 줄 그대로, 문제(warn/error)는 README의 JSON 형식으로 state를 함께 보낸다."""
+    if state == "ok":
+        return ["--status", line, "--stale-after", str(STATUS_STALE_MINUTES)]
+    payload = {"status": line, "state": state, "stale_after_minutes": STATUS_STALE_MINUTES}
+    if details:
+        payload["details"] = details
+    return ["--status", json.dumps(payload, ensure_ascii=False)]
 
 
 def trade_message(trade):
@@ -80,9 +91,9 @@ class Reporter:
         self.trade_count = trade_count
         self.halted = halted
         self.loop_errors = 0
-        self.last_status_at = 0.0
+        self.last_status_at = None  # 첫 루프에서 바로 상태를 올린다
 
-    def observe(self, now_ts, trades, halted, halt_reason, status_args):
+    def observe(self, now_ts, trades, halted, halt_reason, status_fn):
         sent = []
         for trade in (trades or [])[self.trade_count:]:
             sent.append(("info", trade_message(trade)))
@@ -95,18 +106,19 @@ class Reporter:
         self.loop_errors = 0
         for level, msg in sent:
             send(["--level", level, msg])
-        if now_ts - self.last_status_at >= STATUS_INTERVAL_SECONDS or sent:
-            line, state = status_args()
-            send(["--status", line, "--state", state,
-                  "--stale-after", str(STATUS_STALE_MINUTES)])
+        if (self.last_status_at is None or sent
+                or now_ts - self.last_status_at >= STATUS_INTERVAL_SECONDS):
+            line, state = status_fn()
+            send(status_args(line, state, {"halt_reason": halt_reason} if halted else None))
             self.last_status_at = now_ts
         return sent
 
     def loop_error(self, detail):
         self.loop_errors += 1
         if self.loop_errors == LOOP_ERROR_URGENT_COUNT:
-            send(["--status", f"루프 예외 반복: {detail}"[:200], "--state", "error",
-                  "--level", "urgent",
-                  f"봇 루프 예외 {LOOP_ERROR_URGENT_COUNT}회 연속: {detail}"[:300]])
+            send(status_args(f"루프 예외 반복 · {detail}"[:200], "error",
+                             {"consecutive_errors": self.loop_errors})
+                 + ["--level", "urgent",
+                    f"봇 루프 예외 {LOOP_ERROR_URGENT_COUNT}회 연속: {detail}"[:300]])
             return True
         return False
