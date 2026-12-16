@@ -13,6 +13,8 @@
 | urgent | 신규 주문 중단으로 전환(전환 시 1번) · 루프 예외 3회 연속 · 워치독이 장중 heartbeat 끊김으로 강제 재시작 |
 | info | 매수·매도 체결 · 봇 프로세스 시작(재시작 확인용) · 루프 예외 복구 |
 
+시장 급변 감시는 systemd --user `quant-market-watch.service` (`~/.local/share/quant-sniper-watch/market_watch.py`)가 직접 보낸다: 코스피200 ±2% info, ±3%·±4% urgent / 보유 종목 전일 대비 -3% info, -5% urgent. Claude 세션은 장중 Monitor를 돌리지 않는다.
+
 봇 코드에서 알림을 늘릴 때도 위 기준을 지킨다. 테스트에서는 `status_notify.ENABLED`가 False라 아무것도 보내지 않는다.
 
 ### Claude(이 세션)가 보내는 것
