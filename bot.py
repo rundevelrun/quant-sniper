@@ -58,6 +58,7 @@ from strategy import calculate_atr, evaluate_signals, is_favorable_market
 from kiwoom_api import KiwoomRestAPI
 from kiwoom_realtime import KiwoomRealtimeFeed
 import ai_orders as ai
+import status_notify as hub
 from research_store import record_research_snapshot
 
 TRADES_FILE = os.path.join(BASE_DIR, "trades.json")
@@ -2400,7 +2401,23 @@ def run_trading_loop():
     }
     mim_state = load_json(MIM_STATE_FILE, {})
     record_dashboard_event("SYSTEM", reason="봇 프로세스 시작")
-    
+    _boot_risk = load_json(RISK_FILE, {})
+    hub_reporter = hub.Reporter(
+        len(load_json(TRADES_FILE, [])),
+        halted=bool(_boot_risk.get("date") == datetime.date.today().isoformat()
+                    and _boot_risk.get("halted")),
+    )
+    hub.send(["--level", "info", f"봇 프로세스 시작 (커밋 {running_commit})"])
+
+    def hub_status():
+        rs = load_json(RISK_FILE, {})
+        line = hub.status_line(
+            CURRENT_MARKET_OPEN, load_json(POSITIONS_FILE, {}), rs,
+            rs.get("total_net_capital"), trading_halted,
+            "; ".join(risk_reasons[-2:]) if risk_reasons else rs.get("reason", ""),
+        )
+        return line, ("warn" if trading_halted else "ok")
+
     while True:
         try:
             now = datetime.datetime.now()
@@ -4168,12 +4185,21 @@ def run_trading_loop():
                     dashboard_dirty = False
                     dashboard_critical = False
                     last_dashboard_push_time = time.time()
-                
+
+            try:
+                hub_reporter.observe(
+                    time.time(), load_json(TRADES_FILE, []), trading_halted,
+                    "; ".join(risk_reasons[-2:]) if risk_reasons else "", hub_status,
+                )
+            except Exception as hub_error:
+                print(f"[HUB] 상태 보고 실패: {hub_error}", flush=True)
+
             time.sleep(POLL_INTERVAL_SECONDS)
             
         except Exception as e:
             print(f"[ERROR] 루프 실행 중 예외 발생: {e}")
             error_detail = f"루프 예외: {type(e).__name__}: {e}"
+            hub_reporter.loop_error(error_detail)
             update_health_status(status="error", detail=error_detail)
             record_dashboard_event("ERROR", reason=error_detail)
             sync_dashboard_to_branch(
@@ -4188,4 +4214,5 @@ def run_trading_loop():
 
 if __name__ == "__main__":
     _instance_lock = acquire_instance_lock()
+    hub.ENABLED = True
     run_trading_loop()

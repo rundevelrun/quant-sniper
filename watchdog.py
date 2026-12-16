@@ -59,7 +59,27 @@ def main():
     completed = subprocess.run(
         ["/usr/bin/systemctl", "restart", SERVICE_NAME], check=False
     )
+    notify_restart(reason, completed.returncode)
     return completed.returncode
+
+
+NOTIFY_USER = "niphyang"
+NOTIFY_BIN = f"/home/{NOTIFY_USER}/.local/bin/notify"
+
+
+def notify_restart(reason, returncode):
+    """장중 heartbeat 끊김으로 강제 재시작한 것은 사람이 확인해야 하므로 urgent로 보낸다.
+    watchdog은 root로 돌기 때문에 status-hub 소유 사용자로 notify를 실행한다."""
+    result = "재시작 완료" if returncode == 0 else f"재시작 실패(code {returncode})"
+    try:
+        subprocess.run(
+            ["/usr/sbin/runuser", "-u", NOTIFY_USER, "--", NOTIFY_BIN,
+             "--project", "quant", "--level", "urgent",
+             f"워치독: 봇 heartbeat 끊김({reason}) → {result}. 봇 로그 확인 필요"],
+            check=False, timeout=10,
+        )
+    except Exception as exc:
+        print(f"[WATCHDOG] notify failed: {exc}")
 
 
 if __name__ == "__main__":
