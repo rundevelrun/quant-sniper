@@ -1,0 +1,75 @@
+[
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-14T09:00:24",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "봇 프로세스 시작",
+    "timestamp": "2026-12-15T02:56:31",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-15T09:00:45",
+    "count": 1
+  },
+  {
+    "type": "RISK",
+    "name": "",
+    "code": "",
+    "reason": "계좌 조회 실패: The read operation timed out",
+    "timestamp": "2026-12-15T09:01:57",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-15T09:02:29",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "외부 입출금 추정치로 손익 기준 보정",
+    "amount": 32034.0,
+    "timestamp": "2026-12-16T09:00:33",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "봇 프로세스 시작",
+    "timestamp": "2026-12-16T13:08:21",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-16T13:08:32",
+    "count": 1
+  },
+  {
+    "type": "PARK",
+    "name": "TIGER CD금리투자KIS(합성)",
+    "code": "357870",
+    "reason": "남는 현금 대기자금 편입",
+    "timestamp": "2026-12-16T15:12:27",
+    "count": 1
+  }
+]
