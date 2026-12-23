@@ -1091,6 +1091,7 @@ def account_snapshot_baseline(account):
     }
 
 DISTRIBUTION_KEYWORDS = ("배당", "분배", "이자", "이용료")
+FLOW_RECHECK_SECONDS = 600
 
 def holdings_changed(previous_snapshot, account):
     """직전 스냅샷과 보유 수량이 다르면 True(이번 회차에 매매가 있었음)."""
@@ -1114,9 +1115,12 @@ def resolve_external_flow(api, risk_state, today_str, estimate, current_assets, 
     # 내역 없이 잔고만 늘었던 날은 늦게 뜨는 입금을 잡도록 1분마다 내역을 다시 본다.
     pending = risk_state.get("unconfirmed_flow") or {}
     pending_today = pending.get("date") == today_str
-    if not estimate and not traded:
+    # 잔고 추정 기준(자산 0.5%)보다 작은 입금도 놓치지 않도록 10분마다 내역을 직접 본다.
+    periodic = now_ts - float(risk_state.get("cash_flow_checked_at") or 0) >= FLOW_RECHECK_SECONDS
+    if not estimate and not traded and not periodic:
         if not pending_today or now_ts - float(pending.get("checked_at") or 0) < 60:
             return 0.0
+    risk_state["cash_flow_checked_at"] = now_ts
     # 장 마감 뒤·밤사이 입금은 전날 날짜로 찍히므로 마지막으로 내역을 본 날부터 조회한다.
     # 처리한 내역 번호는 날짜가 바뀌어도 유지해 같은 입금을 두 번 세지 않는다.
     seen_state = risk_state.get("seen_cash_flows") or {}

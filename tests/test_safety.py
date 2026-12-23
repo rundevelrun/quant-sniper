@@ -1457,7 +1457,31 @@ class SafetyTests(unittest.TestCase):
             Api([{"id": "20261202-9", "amount": 300, "memo": "분배금입금"}]), {}, "2026-12-02", 300, 400000), 0)
         # 조회 실패 시 기존 추정치를 쓴다.
         self.assertEqual(resolve_external_flow(Api(None), {}, "2026-12-02", 7000, 400000), 7000)
-        self.assertEqual(resolve_external_flow(Api(flows), {}, "2026-12-02", 0, 400000), 0)
+        # 최근 10분 안에 내역을 봤으면 추정치 0일 때 다시 조회하지 않는다.
+        self.assertEqual(resolve_external_flow(
+            Api(flows), {"cash_flow_checked_at": 5000}, "2026-12-02", 0, 400000, now_ts=5100), 0)
+
+    def test_small_deposit_below_noise_is_caught_by_periodic_check(self):
+        class Api:
+            def __init__(self):
+                self.flows, self.calls = [], 0
+            def get_cash_flows(self, date, start=None):
+                self.calls += 1
+                return self.flows
+        api, state = Api(), {"seen_cash_flows": {"since": "2026-12-23", "ids": []}}
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-23", 0, 620000, now_ts=1000), 0)
+        self.assertEqual(api.calls, 1)
+        # 1,051원 입금은 잔고 추정 기준(자산 0.5%)에 못 미쳐도 10분 주기 조회로 잡는다.
+        api.flows = [{"id": "20261223-1-092625", "amount": 1051, "memo": "이체입금(지급결제) 입금"}]
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-23", 0, 620000, now_ts=1300), 0)
+        self.assertEqual(api.calls, 1)
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-23", 0, 620000, now_ts=1600), 1051)
+        # 다음 주기에도 같은 내역은 다시 세지 않는다.
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-23", 0, 621051, now_ts=2200), 0)
+        self.assertEqual(api.calls, 3)
+        # 조회가 실패하면 추정치(0)를 그대로 쓴다.
+        api.flows = None
+        self.assertEqual(resolve_external_flow(api, state, "2026-12-23", 0, 621051, now_ts=2800), 0)
 
     def test_unlisted_large_distribution_is_profit_and_late_deposit_is_caught(self):
         class Api:
@@ -1483,6 +1507,7 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(api.calls, 3)
         # 다음 날로 넘어가면 재조회하지 않는다.
         state["unconfirmed_flow"] = {"date": "2026-12-02", "checked_at": 0}
+        state["cash_flow_checked_at"] = 9990
         self.assertEqual(resolve_external_flow(api, state, "2026-12-03", 0, 400000, now_ts=9999), 0)
         self.assertEqual(api.calls, 3)
 
@@ -1581,8 +1606,9 @@ class SafetyTests(unittest.TestCase):
         self.assertFalse(holdings_changed(prev, prev))
         # 매매로 잔고 추정이 0이어도 입출금 내역의 입금을 반영한다.
         self.assertEqual(resolve_external_flow(Api(), {}, "2026-12-01", 0, 400000, traded=True), 30000)
-        # 매매도 없고 추정도 0이면 조회하지 않는다.
-        self.assertEqual(resolve_external_flow(Api(), {}, "2026-12-01", 0, 400000), 0)
+        # 매매도 없고 추정도 0이며 10분 안에 이미 조회했으면 다시 조회하지 않는다.
+        self.assertEqual(resolve_external_flow(
+            Api(), {"cash_flow_checked_at": 1000}, "2026-12-01", 0, 400000, now_ts=1200), 0)
 
 
     def test_dashboard_hides_stock_sections_when_disabled(self):
