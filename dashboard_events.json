@@ -1,0 +1,93 @@
+[
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "봇 프로세스 시작",
+    "timestamp": "2026-12-23T19:43:19",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "",
+    "code": "",
+    "reason": "큰 입출금 감지: 코어 리밸런싱 예약",
+    "timestamp": "2026-12-24T09:00:04",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "외부 입출금 추정치로 손익 기준 보정",
+    "amount": 71897.0,
+    "timestamp": "2026-12-24T09:00:04",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-24T09:00:13",
+    "count": 1
+  },
+  {
+    "type": "RISK",
+    "name": "",
+    "code": "",
+    "reason": "계좌 조회 실패: 인증에 실패했습니다[8004]",
+    "timestamp": "2026-12-24T09:00:45",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-24T09:02:17",
+    "count": 1
+  },
+  {
+    "type": "BUY",
+    "name": "KODEX 인버스 추세",
+    "code": "114800",
+    "reason": "큰 입금: 추세전환 비중 확대",
+    "shares": 15,
+    "price": 1264.0,
+    "timestamp": "2026-12-24T10:00:11",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "ACE 국고채10년",
+    "code": "365780",
+    "reason": "코어 비중 확대",
+    "timestamp": "2026-12-24T10:04:45",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "KODEX 고배당주",
+    "code": "279530",
+    "reason": "코어 비중 확대",
+    "timestamp": "2026-12-24T10:04:46",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "TIGER 미국배당다우존스",
+    "code": "458730",
+    "reason": "코어 비중 확대",
+    "timestamp": "2026-12-24T10:04:48",
+    "count": 1
+  },
+  {
+    "type": "PARK",
+    "name": "TIGER CD금리투자KIS(합성)",
+    "code": "357870",
+    "reason": "남는 현금 대기자금 편입",
+    "timestamp": "2026-12-24T15:12:24",
+    "count": 1
+  }
+]
