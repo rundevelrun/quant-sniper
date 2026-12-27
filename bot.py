@@ -41,7 +41,7 @@ from config import (
     PARKING_ENABLED, PARKING_ETF_CODE, PARKING_ETF_NAME,
     PARKING_START_TIME, PARKING_END_TIME, PARKING_MIN_KRW,
     PARKING_VALUE_HAIRCUT_PCT, PARKING_CASH_RESERVE_PCT,
-    CORE_ALLOCATION_ENABLED, CORE_ALLOCATION_PCT, CORE_TARGETS,
+    CORE_ALLOCATION_ENABLED, CORE_ALLOCATION_PCT, CORE_TARGETS, CAPITAL_TIERS,
     CORE_REBALANCE_START_TIME, CORE_REBALANCE_END_TIME,
     CORE_MIN_TRADE_PCT, CORE_ONE_SHARE_TOLERANCE, CORE_FLOW_REBALANCE_PCT,
     SECTOR_ETF_ENABLED, SECTOR_ETF_ASSETS, SECTOR_ETF_MA_PERIOD,
@@ -1543,6 +1543,45 @@ def core_code_conflicts():
     }
     return sorted(set(CORE_TARGETS) & others)
 
+BASE_CORE_TARGETS = dict(CORE_TARGETS)  # 이름 조회용 원본(단계별 비중은 CAPITAL_TIERS)
+
+def capital_tier(capital):
+    """원금이 속한 배당 비중 단계 번호(0부터)."""
+    tier = 0
+    for i, (floor, *_rest) in enumerate(CAPITAL_TIERS):
+        if float(capital or 0) >= floor:
+            tier = i
+    return tier
+
+def apply_capital_tier(capital):
+    """원금 단계에 맞춰 코어 비중·코어 구성·추세전환 비중을 바꾸고 단계 번호를 돌려준다."""
+    global CORE_ALLOCATION_PCT, CORE_TARGETS, ETF_ROTATION_ALLOC_PCT
+    tier = capital_tier(capital)
+    _, core_pct, rotation_pct, weights = CAPITAL_TIERS[tier]
+    CORE_ALLOCATION_PCT, ETF_ROTATION_ALLOC_PCT = core_pct, rotation_pct
+    CORE_TARGETS = {
+        code: (name, float(weights[code]))
+        for code, (name, _) in BASE_CORE_TARGETS.items() if weights.get(code, 0) > 0
+    }
+    return tier
+
+def capital_tier_label(tier):
+    floor, core_pct, rotation_pct, weights = CAPITAL_TIERS[tier]
+    dividend = sum(weights.get(code, 0) for code in ("279530", "458730")) * core_pct
+    return (f"{tier}단계(원금 {floor / 1e8:g}억~) · 코어 {core_pct * 100:.0f}% · "
+            f"추세 {rotation_pct * 100:.0f}% · 배당 {dividend * 100:.1f}%")
+
+def mark_capital_tier_change(core_state, tier):
+    """단계가 바뀌면 다음 리밸런싱 창에서 코어·추세 비중을 새 단계로 맞추도록 표시한다."""
+    previous = int(core_state.get("capital_tier", 0) or 0)
+    if previous == tier:
+        return False
+    core_state["capital_tier"] = tier
+    if CORE_ALLOCATION_ENABLED:
+        core_state["flow_rebalance_pending"] = True
+        core_state["rotation_resize_pending"] = True
+    return True
+
 def core_holdings(core_state):
     return (core_state or {}).get("holdings", {})
 
@@ -2412,6 +2451,7 @@ def run_trading_loop():
                     and _boot_risk.get("halted")),
     )
     hub.send(["--level", "info", f"봇 프로세스 시작 (커밋 {running_commit})"])
+    apply_capital_tier(load_json(RISK_FILE, {}).get("total_net_capital") or 0)
 
     def hub_status():
         rs = load_json(RISK_FILE, {})
@@ -2674,6 +2714,14 @@ def run_trading_loop():
             trades = load_json(TRADES_FILE, [])
             parking = load_json(PARKING_STATE_FILE, {})
             core_state = load_json(CORE_STATE_FILE, {})
+            # 원금 단계(배당 비중)는 입출금으로만 바뀐다. 바뀌면 다음 창에서 비중을 다시 맞춘다.
+            tier = apply_capital_tier(load_json(RISK_FILE, {}).get("total_net_capital") or 0)
+            if mark_capital_tier_change(core_state, tier):
+                save_json(CORE_STATE_FILE, core_state)
+                label = capital_tier_label(tier)
+                record_dashboard_event("CORE", reason=f"원금 단계 변경: {label}")
+                hub.send(["--level", "info", f"원금 단계 변경: {label} → 다음 리밸런싱 창에서 비중 조정"])
+                print(f"[{now_str}] [CORE] 원금 단계 변경: {label}")
             # 코어 보유일도 매매 포지션처럼 장이 열린 거래일 단위로 센다.
             core_days_changed = False
             for core_item in core_holdings(core_state).values():

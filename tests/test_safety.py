@@ -1320,6 +1320,45 @@ class SafetyTests(unittest.TestCase):
             config.MAX_TOTAL_EXPOSURE_PCT,
         )
 
+    def test_capital_tiers_switch_on_principal_and_mark_rebalance(self):
+        import bot
+        saved = (bot.CORE_ALLOCATION_PCT, bot.CORE_TARGETS, bot.ETF_ROTATION_ALLOC_PCT)
+        try:
+            for floor, core_pct, rotation_pct, weights in config.CAPITAL_TIERS:
+                self.assertAlmostEqual(sum(weights.values()), 1.0)
+                self.assertLessEqual(core_pct + rotation_pct, config.MAX_TOTAL_EXPOSURE_PCT)
+                self.assertLessEqual(set(weights), set(config.CORE_TARGETS))
+            self.assertEqual(bot.capital_tier(1_606_069), 0)
+            self.assertEqual(bot.capital_tier(99_999_999), 0)
+            self.assertEqual(bot.capital_tier(100_000_000), 1)
+            self.assertEqual(bot.capital_tier(500_000_000), 2)
+            self.assertEqual(bot.capital_tier(2_500_000_000), 4)
+            # 0단계는 지금 설정 그대로다.
+            self.assertEqual(bot.apply_capital_tier(1_606_069), 0)
+            self.assertEqual(bot.CORE_TARGETS, config.CORE_TARGETS)
+            self.assertEqual(bot.rotation_alloc_pct("069500"), 0.40)
+            state = {}
+            self.assertFalse(bot.mark_capital_tier_change(state, 0))
+            self.assertNotIn("flow_rebalance_pending", state)
+            # 1억을 넘으면 나스닥이 빠지고 배당이 코어의 30%가 된다. 나스닥 보유분은 교체 매도된다.
+            self.assertEqual(bot.apply_capital_tier(120_000_000), 1)
+            self.assertNotIn("367380", bot.CORE_TARGETS)
+            self.assertAlmostEqual(bot.CORE_TARGETS["279530"][1] + bot.CORE_TARGETS["458730"][1], 0.30)
+            self.assertTrue(bot.mark_capital_tier_change(state, 1))
+            self.assertTrue(state["flow_rebalance_pending"] and state["rotation_resize_pending"])
+            self.assertFalse(bot.mark_capital_tier_change(state, 1))
+            core_state = {"holdings": {"367380": {"shares": 2, "name": "ACE 미국나스닥100"}}}
+            prices = dict.fromkeys(list(bot.CORE_TARGETS) + ["367380"], 10_000)
+            plan = bot.plan_core_rebalance(150_000_000, prices, core_state)
+            self.assertIn(("sell", "367380", "ACE 미국나스닥100", 2, 10_000), plan)
+            # 3억부터 추세전환 30%, 코어 60%.
+            bot.apply_capital_tier(300_000_000)
+            self.assertEqual((bot.CORE_ALLOCATION_PCT, bot.rotation_alloc_pct("069500")), (0.60, 0.30))
+            # 인버스 상한은 단계와 무관하게 유지된다.
+            self.assertEqual(bot.rotation_alloc_pct("114800"), 0.15)
+        finally:
+            bot.CORE_ALLOCATION_PCT, bot.CORE_TARGETS, bot.ETF_ROTATION_ALLOC_PCT = saved
+
     def test_core_desired_shares_rounds_and_keeps_small_differences(self):
         # 목표 100,000원, 1주 30,000원 → 3주
         self.assertEqual(core_desired_shares(100000, 30000, 0, 15000), 3)
