@@ -7,6 +7,8 @@ def env_bool(name, default=False):
     return value.strip().lower() in {"1", "true", "yes", "y", "on"}
 
 LIVE_TRADING_ENABLED = env_bool("LIVE_TRADING_ENABLED", False)
+# 조회 전용: 계좌를 읽고 판단·기록만 하며 주문은 증권사로 보내지 않는다(새 계좌 시험용).
+READ_ONLY = env_bool("QS_READ_ONLY", False)
 AUTO_GIT_PUSH = env_bool("AUTO_GIT_PUSH", True)
 ORDER_CONFIRM_TIMEOUT_SECONDS = int(os.getenv("ORDER_CONFIRM_TIMEOUT_SECONDS", "20"))
 

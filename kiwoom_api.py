@@ -90,7 +90,8 @@ class KiwoomRestAPI:
       * 예수금 조회: POST /api/dostk/acnt (kt00001)
     """
     def __init__(self, app_key=None, app_secret=None, account_no=None):
-        from config import LIVE_TRADING_ENABLED
+        from config import LIVE_TRADING_ENABLED, READ_ONLY
+        self.read_only = READ_ONLY
         self.app_key = (os.getenv("KIWOOM_APP_KEY", "") if app_key is None else app_key).strip()
         self.app_secret = (os.getenv("KIWOOM_APP_SECRET", "") if app_secret is None else app_secret).strip()
         self.account_no = (os.getenv("KIWOOM_ACCOUNT_NO", "") if account_no is None else account_no).strip()
@@ -116,7 +117,7 @@ class KiwoomRestAPI:
         ) if not value or value.startswith("your_")]
         if missing:
             raise RuntimeError(f"실전 필수 설정 누락: {', '.join(missing)}")
-        if not self.live_trading_enabled:
+        if not self.live_trading_enabled and not self.read_only:
             raise RuntimeError("실전 주문이 잠겨 있습니다. LIVE_TRADING_ENABLED=true가 필요합니다.")
 
     def invalidate_token(self, bad_token=None):
@@ -588,6 +589,9 @@ class KiwoomRestAPI:
         - trade_type: "0" 보통(지정가), "3" 시장가 (기본값: 체결 지연 방지용 시장가)
         - dmst_stex_tp: "SOR" (최선주문집행) 또는 "KRX"
         """
+        if self.read_only or not self.live_trading_enabled:
+            print(f"[READ-ONLY] 매수 주문 보내지 않음: {name}({code}) {qty}주")
+            return {"status": "error", "message": "조회 전용 모드: 주문 차단"}
         token = self.get_token()
         if not token:
             return {"status": "error", "message": "토큰 없음"}
@@ -640,6 +644,9 @@ class KiwoomRestAPI:
         주식 매도 주문 집행 (kt10001)
         - 칼손절 및 이익 보존을 위해 기본 '3' 시장가로 즉시 청산
         """
+        if self.read_only or not self.live_trading_enabled:
+            print(f"[READ-ONLY] 매도 주문 보내지 않음: {name}({code}) {qty}주")
+            return {"status": "error", "message": "조회 전용 모드: 주문 차단"}
         token = self.get_token()
         if not token:
             return {"status": "error", "message": "토큰 없음"}

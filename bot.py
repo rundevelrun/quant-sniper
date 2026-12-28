@@ -10,7 +10,13 @@ import html
 from env_loader import load_dotenv
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(BASE_DIR, ".env"))
+# 계좌별 인스턴스(일반·ISA)는 같은 코드에 설정 파일·상태 폴더·대시보드 브랜치만 나눈다.
+# 지정하지 않으면 지금처럼 저장소 폴더의 .env와 상태 파일을 쓴다.
+load_dotenv(os.getenv("QS_ENV_FILE") or os.path.join(BASE_DIR, ".env"))
+DATA_DIR = os.path.abspath(os.path.expanduser(os.getenv("QS_DATA_DIR") or BASE_DIR))
+os.makedirs(DATA_DIR, exist_ok=True)
+SEPARATE_DATA_DIR = DATA_DIR != BASE_DIR
+DASHBOARD_BRANCH = os.getenv("QS_DASHBOARD_BRANCH", "dashboard")
 
 from config import (
     DYNAMIC_SCREENING, SCREENER_TOP_N, SCREENER_RANK_POOL, DEFAULT_UNIVERSE,
@@ -61,17 +67,17 @@ import ai_orders as ai
 import status_notify as hub
 from research_store import record_research_snapshot
 
-TRADES_FILE = os.path.join(BASE_DIR, "trades.json")
-POSITIONS_FILE = os.path.join(BASE_DIR, "positions.json")
-HEALTH_FILE = os.path.join(BASE_DIR, "health.json")
-UNIVERSE_FILE = os.path.join(BASE_DIR, "universe.json")
-RISK_FILE = os.path.join(BASE_DIR, "risk_state.json")
-DASHBOARD_FILE = os.path.join(BASE_DIR, "DASHBOARD.md")
-DASHBOARD_EVENTS_FILE = os.path.join(BASE_DIR, "dashboard_events.json")
-DASHBOARD_STATE_FILE = os.path.join(BASE_DIR, "dashboard_state.json")
-MIM_STATE_FILE = os.path.join(BASE_DIR, "mim_state.json")
-PARKING_STATE_FILE = os.path.join(BASE_DIR, "parking_state.json")
-CORE_STATE_FILE = os.path.join(BASE_DIR, "core_state.json")
+TRADES_FILE = os.path.join(DATA_DIR, "trades.json")
+POSITIONS_FILE = os.path.join(DATA_DIR, "positions.json")
+HEALTH_FILE = os.path.join(DATA_DIR, "health.json")
+UNIVERSE_FILE = os.path.join(DATA_DIR, "universe.json")
+RISK_FILE = os.path.join(DATA_DIR, "risk_state.json")
+DASHBOARD_FILE = os.path.join(DATA_DIR, "DASHBOARD.md")
+DASHBOARD_EVENTS_FILE = os.path.join(DATA_DIR, "dashboard_events.json")
+DASHBOARD_STATE_FILE = os.path.join(DATA_DIR, "dashboard_state.json")
+MIM_STATE_FILE = os.path.join(DATA_DIR, "mim_state.json")
+PARKING_STATE_FILE = os.path.join(DATA_DIR, "parking_state.json")
+CORE_STATE_FILE = os.path.join(DATA_DIR, "core_state.json")
 # 대시보드 표시용 시세 허용 나이. 주문 판단은 15초 기준을 그대로 쓰고,
 # 표시만 체결이 뜸한 ETF도 최근 체결가로 수익률·비중을 보여 준다.
 DISPLAY_QUOTE_MAX_AGE_SECONDS = 6 * 3600
@@ -79,8 +85,8 @@ DISPLAY_QUOTE_MAX_AGE_SECONDS = 6 * 3600
 STARTUP_LIVE_WAIT_SECONDS = 90
 # 보유 포지션 청산 판단에 쓰는 시세 허용 나이(주문 진입은 15초 기준 유지).
 EXIT_QUOTE_MAX_AGE_SECONDS = 60
-LOCK_FILE = os.path.join(BASE_DIR, ".quant_sniper.lock")
-RESEARCH_DB_FILE = os.path.join(BASE_DIR, "research_data.db")
+LOCK_FILE = os.path.join(DATA_DIR, ".quant_sniper.lock")
+RESEARCH_DB_FILE = os.path.join(DATA_DIR, "research_data.db")
 CURRENT_MARKET_OPEN = False
 UNIVERSE_STRATEGY_VERSION = "rsi_vbo_mixed_v5"
 MIM_STRATEGY = "KODEX200 장마감 30분 모멘텀"
@@ -887,7 +893,7 @@ def sync_dashboard_to_branch(status, detail, positions, realtime, context=None):
             capture_output=True, text=True, check=True,
         ).stdout.strip()
         events_blob = subprocess.run(
-            ["git", "hash-object", "-w", "dashboard_events.json"], cwd=BASE_DIR,
+            ["git", "hash-object", "-w", DASHBOARD_EVENTS_FILE], cwd=BASE_DIR,
             capture_output=True, text=True, check=True,
         ).stdout.strip()
         state_blob = subprocess.run(
@@ -937,10 +943,10 @@ def sync_dashboard_to_branch(status, detail, positions, realtime, context=None):
             cwd=BASE_DIR, capture_output=True, text=True, check=True,
         ).stdout.strip()
         subprocess.run(
-            ["git", "push", "-f", "origin", f"{commit}:refs/heads/dashboard"],
+            ["git", "push", "-f", "origin", f"{commit}:refs/heads/{DASHBOARD_BRANCH}"],
             cwd=BASE_DIR, capture_output=True, text=True, check=True,
         )
-        print("[DASHBOARD] origin/dashboard 갱신 완료")
+        print(f"[DASHBOARD] origin/{DASHBOARD_BRANCH} 갱신 완료")
         return True
     except Exception as exc:
         print(f"[DASHBOARD WARN] 갱신 실패: {exc}")
@@ -1727,7 +1733,7 @@ def remember_core_last_prices(core_state, prices):
     return changed
 
 CORE_STRATEGY_LABEL = "코어 자산배분"
-AI_ORDERS_FILE = os.path.join(BASE_DIR, "ai_orders.json")
+AI_ORDERS_FILE = os.path.join(DATA_DIR, "ai_orders.json")
 ETF_BRANDS = ("KODEX", "TIGER", "ACE", "RISE", "SOL", "PLUS", "KIWOOM", "HANARO", "KOSEF", "TIME", "ARIRANG")
 
 def realtime_symbol_set(positions, core_state, extra=()):
@@ -2011,6 +2017,9 @@ def check_git_permission():
 
 def git_commit_and_push(commit_msg):
     """체결 내역 발생 시 깃허브 자동 푸시"""
+    if SEPARATE_DATA_DIR:
+        # 별도 상태 폴더 인스턴스의 체결 기록은 저장소 밖에 있어 main에 커밋하지 않는다.
+        return False
     repo_dir = os.path.dirname(os.path.abspath(__file__))
     try:
         subprocess.run(["git", "add", "trades.json", "positions.json"], cwd=repo_dir,
@@ -4266,5 +4275,7 @@ def run_trading_loop():
 
 if __name__ == "__main__":
     _instance_lock = acquire_instance_lock()
-    hub.ENABLED = True
+    # 조회 전용 시험 인스턴스는 텔레그램으로 보내지 않는다.
+    from config import READ_ONLY
+    hub.ENABLED = not READ_ONLY
     run_trading_loop()

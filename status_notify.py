@@ -10,7 +10,7 @@ import json
 import os
 import subprocess
 
-PROJECT = "quant"
+PROJECT = os.getenv("QS_HUB_PROJECT", "quant")
 NOTIFY_BIN = os.path.expanduser("~/.local/bin/notify")
 STATUS_INTERVAL_SECONDS = 300
 STATUS_STALE_MINUTES = 20
