@@ -2703,7 +2703,8 @@ def run_trading_loop():
                     dashboard_context["position_weights"] = position_weight_pcts(
                         closed_positions, realtime, closed_total_assets,
                     )
-                    realtime_connected, _ = realtime.is_healthy()
+                # 잔고 기준이 아직 없는 새 계좌에서도 정의되도록 조건 밖에서 확인한다.
+                realtime_connected, _ = realtime.is_healthy()
                 startup_wait_done = time.time() - dashboard_started_at >= 60
                 should_publish = (
                     (dashboard_dirty and (realtime_connected or startup_wait_done))
