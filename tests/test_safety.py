@@ -968,6 +968,27 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(snapshot["positions"]["005930"]["buy_price"], 70000)
 
     @patch("urllib.request.urlopen")
+    def test_account_and_order_paths_drop_token_on_8005(self, urlopen):
+        # 같은 키로 다른 곳에서 토큰을 새로 받으면 봇 토큰이 8005로 무효가 된다(12-29 90분 계좌조회 실패).
+        bad = {"return_code": 3, "return_msg": "[8005:Token이 유효하지 않습니다]"}
+        urlopen.side_effect = lambda *a, **k: FakeResponse(bad)
+        with patch.object(config, "LIVE_TRADING_ENABLED", True):
+            api = KiwoomRestAPI("key", "secret", "account")
+        api.get_token = lambda: api.token
+        calls = {
+            "snapshot": lambda: api.get_account_snapshot(),
+            "cash": lambda: api.get_cash_balance(force_refresh=True),
+            "execution": lambda: api.get_order_execution("1", "005930"),
+            "buy": lambda: api.send_buy_order("005930", "삼성전자", 1),
+            "sell": lambda: api.send_sell_order("005930", "삼성전자", 1),
+        }
+        for name, call in calls.items():
+            with self.subTest(name):
+                api.token, api.token_expiry = "OLD", 9e18
+                call()
+                self.assertIsNone(api.token)
+
+    @patch("urllib.request.urlopen")
     def test_cash_balance_returns_numeric_orderable_amount(self, urlopen):
         urlopen.return_value = FakeResponse({"ord_alow_amt": "00000000105000"})
         with patch.object(config, "LIVE_TRADING_ENABLED", True):

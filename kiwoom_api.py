@@ -127,6 +127,14 @@ class KiwoomRestAPI:
                 self.token = None
                 self.token_expiry = 0
 
+    def _drop_token_if_invalid(self, data, token):
+        """응답이 8005(토큰 무효: 다른 곳에서 같은 키로 새 토큰을 받음)면 캐시를 버린다.
+        계좌·주문 TR도 조회 TR처럼 처리해야 다음 루프에서 바로 새 토큰으로 회복한다."""
+        if "8005" in str((data or {}).get("return_msg", "")):
+            self.invalidate_token(token)
+            return True
+        return False
+
     def get_token(self):
         """OAuth 2.0 접근 토큰 발급 (au10001) 및 캐싱. 동시에 두 번 발급하지 않도록 잠근다."""
         with self._token_lock:
@@ -190,6 +198,9 @@ class KiwoomRestAPI:
             try:
                 with urllib.request.urlopen(req, timeout=10) as r:
                     data = json.loads(r.read().decode("utf-8"))
+                    if self._drop_token_if_invalid(data, token):
+                        print(f"[ERR] 예수금 조회 실패: {data.get('return_msg')}")
+                        break
                     # ETF·우량주는 증거금 100%라 당일 매도대금(D+2 결제 전)도 바로 매수에 쓸 수 있다.
                     # ord_alow_amt는 이를 빼고 계산해 매도 당일·다음 날 매수 여력을 과소평가한다.
                     balance = _number(data.get(
@@ -243,8 +254,7 @@ class KiwoomRestAPI:
                 return {"return_code": -1, "return_msg": str(exc)}
             except Exception as exc:
                 return {"return_code": -1, "return_msg": str(exc)}
-        if "8005" in str(data.get("return_msg", "")):
-            self.invalidate_token(token)  # 다음 호출에서 새 토큰 발급
+        self._drop_token_if_invalid(data, token)  # 다음 호출에서 새 토큰 발급
         return data
 
     def get_previous_day_universe(self, top_n, min_market_cap, max_market_cap,
@@ -494,6 +504,7 @@ class KiwoomRestAPI:
                         time.sleep(1.0 + attempt)
                         continue
                     raise
+            self._drop_token_if_invalid(data, token)
             if data.get("return_code") != 0:
                 return {"ok": False, "error": data.get("return_msg", "잔고 조회 실패")}
             positions = {}
@@ -543,6 +554,7 @@ class KiwoomRestAPI:
         try:
             with urllib.request.urlopen(req, timeout=10) as response:
                 data = json.loads(response.read().decode("utf-8"))
+            self._drop_token_if_invalid(data, token)
             if data.get("return_code") != 0:
                 return {"ok": False, "error": data.get("return_msg", "체결 조회 실패")}
             fills = [
@@ -618,6 +630,7 @@ class KiwoomRestAPI:
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 res = json.loads(r.read().decode("utf-8"))
+                self._drop_token_if_invalid(res, token)
                 ret_code = res.get("return_code", -1)
                 if ret_code == 0:
                     ord_no = res.get("ord_no", "")
@@ -673,6 +686,7 @@ class KiwoomRestAPI:
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 res = json.loads(r.read().decode("utf-8"))
+                self._drop_token_if_invalid(res, token)
                 ret_code = res.get("return_code", -1)
                 if ret_code == 0:
                     ord_no = res.get("ord_no", "")

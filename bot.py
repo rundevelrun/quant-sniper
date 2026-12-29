@@ -2750,7 +2750,7 @@ def run_trading_loop():
                 peak_assets = risk_state.get("peak_assets") or None
             if account_lookup_failed:
                 risk_reasons.append(f"계좌 조회 실패: {account.get('error', 'unknown')}")
-                print(f"[{now_str}] [RISK] 계좌 조회 실패로 이번 루프의 신규 주문을 중단합니다.")
+                print(f"[{now_str}] [RISK] 계좌 조회 실패로 이번 루프의 신규 주문을 중단합니다: {account.get('error', 'unknown')}")
             elif risk_date != today_str:
                 if risk_date is not None:
                     intraday_surge_universe = {}
