@@ -1,0 +1,152 @@
+[
+  {
+    "type": "CORE",
+    "name": "",
+    "code": "",
+    "reason": "큰 입출금 감지: 코어 리밸런싱 예약",
+    "timestamp": "2026-12-28T09:00:39",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "외부 입출금 추정치로 손익 기준 보정",
+    "amount": 900133.0,
+    "timestamp": "2026-12-28T09:00:39",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-28T09:00:46",
+    "count": 1
+  },
+  {
+    "type": "BUY",
+    "name": "KODEX 인버스 추세",
+    "code": "114800",
+    "reason": "큰 입금: 추세전환 비중 확대",
+    "shares": 105,
+    "price": 1273.0,
+    "timestamp": "2026-12-28T10:00:06",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "ACE 국고채10년",
+    "code": "365780",
+    "reason": "코어 비중 확대",
+    "timestamp": "2026-12-28T10:04:10",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "TIGER 골드선물(H)",
+    "code": "319640",
+    "reason": "코어 비중 확대",
+    "timestamp": "2026-12-28T10:04:10",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "TIGER 미국달러단기채권액티브",
+    "code": "329750",
+    "reason": "코어 비중 확대",
+    "timestamp": "2026-12-28T10:04:11",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "ACE 미국나스닥100",
+    "code": "367380",
+    "reason": "코어 비중 확대",
+    "timestamp": "2026-12-28T10:04:12",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "KODEX 고배당주",
+    "code": "279530",
+    "reason": "코어 비중 확대",
+    "timestamp": "2026-12-28T10:04:13",
+    "count": 1
+  },
+  {
+    "type": "CORE",
+    "name": "TIGER 미국배당다우존스",
+    "code": "458730",
+    "reason": "코어 비중 확대",
+    "timestamp": "2026-12-28T10:04:14",
+    "count": 1
+  },
+  {
+    "type": "PARK",
+    "name": "TIGER CD금리투자KIS(합성)",
+    "code": "357870",
+    "reason": "남는 현금 대기자금 편입",
+    "timestamp": "2026-12-28T15:12:21",
+    "count": 1
+  },
+  {
+    "type": "RISK",
+    "name": "",
+    "code": "",
+    "reason": "계좌 조회 실패: 인증에 실패했습니다[8005:Token이 유효하지 않습니다]",
+    "timestamp": "2026-12-29T09:45:57",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 1개)",
+    "timestamp": "2026-12-29T11:17:47",
+    "count": 1
+  },
+  {
+    "type": "PARK",
+    "name": "TIGER CD금리투자KIS(합성)",
+    "code": "357870",
+    "reason": "남는 현금 대기자금 편입",
+    "timestamp": "2026-12-29T15:12:07",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "봇 프로세스 시작",
+    "timestamp": "2026-12-29T16:34:47",
+    "count": 1
+  },
+  {
+    "type": "SELL",
+    "name": "KODEX 인버스 추세",
+    "code": "114800",
+    "reason": "ETF 국면 전환: cash",
+    "shares": 188,
+    "price": 1252.0,
+    "net_return_pct": -0.99,
+    "timestamp": "2026-12-30T09:01:40",
+    "count": 1
+  },
+  {
+    "type": "SYSTEM",
+    "name": "",
+    "code": "",
+    "reason": "정규 감시 중 (보유: 0개)",
+    "timestamp": "2026-12-30T09:01:42",
+    "count": 1
+  },
+  {
+    "type": "PARK",
+    "name": "TIGER CD금리투자KIS(합성)",
+    "code": "357870",
+    "reason": "남는 현금 대기자금 편입",
+    "timestamp": "2026-12-30T15:12:12",
+    "count": 1
+  }
+]
